@@ -25,12 +25,14 @@ curl -o .cursor/skills/deepdub-api/SKILL.md \
 
 The `SKILL.md` file contains the full Deepdub API reference in a format Cursor understands. It includes:
 
-- **Base URLs** — US, EU, and WebSocket endpoints
+- **Base URLs** — US and EU WebSocket and REST endpoints
 - **Authentication** — API key format and free trial key
-- **REST endpoints** — TTS generation, voice management, gender detection
+- **Default transport** — WebSocket text-to-speech, the fastest path, with the SDK or without it
+- **Streaming Out and Streaming In and Out** — raw WebSocket protocol with a no-SDK client
 - **Speech-to-text** — real-time Hebrew and English transcription over WebSocket
-- **Python SDK** — `pip install deepdub` with sync/async examples
-- **JavaScript SDK** — `npm install @deepdub/node` with WebSocket and HTTP examples
+- **Python SDK** — `pip install deepdub`, WebSocket streaming first, REST one-call second
+- **JavaScript SDK** — `npm install @deepdub/node`, `asyncTts()` streaming first
+- **REST endpoints** — TTS as a second choice, voice management, gender detection
 - **Error codes** — 400, 401, 402, 403, 404, 429, 500 with meanings
 - **Voice presets** — common preset IDs for quick testing
 - **Rate limits** — concurrent request limits
@@ -40,18 +42,23 @@ The `SKILL.md` file contains the full Deepdub API reference in a format Cursor u
 ```yaml
 name: deepdub-api
 description: >-
-  Deepdub Text-to-Speech API reference for building TTS integrations.
+  Deepdub Text-to-Speech and Speech-to-Text API reference. Text-to-speech
+  defaults to the WebSocket API (fastest), with the SDK or without it.
   Use when the user writes code that calls the Deepdub API, uses the
-  Deepdub Python/JS SDK, generates speech, manages voices, classifies
-  gender, or mentions deepdub, TTS, text-to-speech, or voice cloning.
+  Deepdub Python/JS SDK, generates speech, transcribes audio, manages
+  voices, classifies gender, or mentions deepdub, TTS, text-to-speech,
+  STT, speech-to-text, or voice cloning.
 ```
 
 ### Key sections
 
-**TTS request body:**
+The skill tells the agent to use WebSocket for text-to-speech by default and to keep the connection open between requests. REST is the second choice, for one-off files.
+
+**WebSocket request** (`wss://wsgw.deepdub.ai/open`, header `x-api-key`):
 
 ```json
 {
+  "action": "text-to-speech",
   "model": "dd-etts-4.0",
   "targetText": "Hello world",
   "locale": "en-US",
@@ -59,28 +66,25 @@ description: >-
 }
 ```
 
-**Python SDK:**
+**With the SDK:**
 
 ```python
-from deepdub import DeepdubClient
-client = DeepdubClient(api_key="YOUR_KEY")
-audio = client.tts(
-    text="Hello", voice_prompt_id="...",
-    model="dd-etts-4.0", locale="en-US",
-)
+async with client.async_connect() as conn:
+    async for chunk in conn.async_tts(
+        text="Hello", voice_prompt_id="...",
+        model="dd-etts-4.0", locale="en-US",
+    ):
+        audio.extend(chunk)
 ```
 
-**JavaScript SDK:**
+**Without the SDK:**
 
-```javascript
-const { DeepdubClient } = require("@deepdub/node");
-const deepdub = new DeepdubClient("YOUR_KEY");
-await deepdub.connect();
-const buffer = await deepdub.generateToBuffer("Hello", {
-  locale: "en-US",
-  voicePromptId: "...",
-  model: "dd-etts-4.0",
-});
+```python
+async with websockets.connect("wss://wsgw.deepdub.ai/open",
+                              additional_headers={"x-api-key": "YOUR_KEY"}) as ws:
+    await ws.send(json.dumps(request))
+    while not (msg := json.loads(await ws.recv())).get("isFinished"):
+        audio += base64.b64decode(msg.get("data") or "")
 ```
 
 ## How it works
@@ -98,7 +102,8 @@ The agent will use the correct endpoints, default model (`dd-etts-4.0`), proper 
 
 After installing the skill, try asking Cursor:
 
-- *"Generate TTS audio with the Storyteller voice and save to file"*
+- *"Stream TTS audio over WebSocket with the Storyteller voice and save to file"*
+- *"Write a WebSocket TTS client without the SDK"*
 - *"Add accent blending to this TTS call — mix French into English at 30%"*
+- *"Transcribe this Hebrew WAV file with Deepdub speech-to-text"*
 - *"Classify the gender of speaker in this audio file using the Deepdub API"*
-- *"Stream TTS audio in real-time using the JavaScript SDK"*

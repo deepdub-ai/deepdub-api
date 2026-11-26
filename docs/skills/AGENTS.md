@@ -51,7 +51,7 @@ Use REST `POST /tts` or Python `client.tts()` only for one-off files where laten
 
 #### POST /tts — Generate TTS audio
 
-Returns audio stream (MP3 by default).
+Second choice for text-to-speech; prefer the WebSocket API. Returns audio stream (MP3 by default).
 
 ```json
 {
@@ -111,7 +111,36 @@ One complete text per request; audio streams back. Connect to `wss://wsgw.deepdu
 
 `action` must be `text-to-speech`. Takes the same optional fields as `POST /tts`, plus `format` also accepts `wav` and `s16le` here (default `wav`, not `mp3`).
 
-Response: chunked `{ "generationId": "...", "index": 0, "data": "<base64>", "isFinished": false }`, ending with `{ "generationId": "...", "index": N, "data": "", "isFinished": true }`. Audio is in `data`, not `audio`.
+Response: chunked `{ "generationId": "...", "index": 0, "data": "<base64>", "isFinished": false }`, ending with `{ "generationId": "...", "index": N, "data": "", "isFinished": true }`. Audio is in `data`, not `audio`. The first message is an acknowledgement with empty `data`.
+
+Without the SDK (EU host: `wss://wsgw.eu.deepdub.ai/open`):
+
+```python
+import asyncio, base64, json
+import websockets  # websockets>=14
+
+async def main():
+    async with websockets.connect("wss://wsgw.deepdub.ai/open",
+                                  additional_headers={"x-api-key": "YOUR_KEY"}) as ws:
+        await ws.send(json.dumps({
+            "action": "text-to-speech", "model": "dd-etts-4.0", "targetText": "Hello world",
+            "locale": "en-US", "voicePromptId": "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            "format": "wav", "sampleRate": 16000,
+        }))
+        audio = bytearray()
+        while True:
+            msg = json.loads(await ws.recv())
+            if msg.get("error"):
+                raise RuntimeError(msg)
+            if msg.get("data"):
+                audio += base64.b64decode(msg["data"])
+            if msg.get("isFinished"):
+                break
+    with open("output.wav", "wb") as f:
+        f.write(audio)
+
+asyncio.run(main())
+```
 
 Errors: `{ "error": "...", "errorType": "InvalidInput" | "RateLimit" | "MaxExceeded" | "InsufficientCredits", "generationId": "..." }`. Errors raised after generation starts carry `error` and `generationId` only, with no `errorType`.
 
@@ -149,31 +178,38 @@ Rate limits: 5 concurrent per customer, 3 concurrent per IP.
 pip install deepdub
 ```
 
+WebSocket streaming (default):
+
 ```python
+import asyncio
+
 from deepdub import DeepdubClient
 
 client = DeepdubClient(api_key="YOUR_KEY")
 
-audio = client.tts(
-    text="Hello world",
-    voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
-    model="dd-etts-4.0",
-    locale="en-US",
-)
+async def main():
+    audio = bytearray()
+    async with client.async_connect() as conn:  # open once, reuse for every request
+        async for chunk in conn.async_tts(
+            text="Hello world",
+            voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            model="dd-etts-4.0",
+            locale="en-US",
+            format="wav",
+            sample_rate=16000,
+        ):
+            audio.extend(chunk)
+    with open("output.wav", "wb") as f:
+        f.write(audio)
 
-with open("output.mp3", "wb") as f:
-    f.write(audio)
+asyncio.run(main())
 ```
 
-Key methods: `client.tts()`, `client.classify_gender()`, `client.list_voices()`, `client.add_voice()`, `client.delete_voice()`.
+Streaming in from an LLM: `client.async_stream_connect(...)`, then `async_stream_text()`, `async_stream_end()`, and `async_stream_recv_audio()` until it returns `None`.
 
-Async streaming:
+One call over REST (second choice, one-off files only): `audio = client.tts(text=..., voice_prompt_id=..., model="dd-etts-4.0", locale=...)`.
 
-```python
-async with client.async_connect() as conn:
-    async for chunk in conn.async_tts(text="...", voice_prompt_id="...", model="dd-etts-4.0", format="mp3"):
-        audio.extend(chunk)
-```
+Other methods: `client.classify_gender()`, `client.list_voices()`, `client.add_voice()`, `client.delete_voice()`.
 
 Env var: `DEEPDUB_API_KEY`.
 
@@ -187,16 +223,25 @@ npm install @deepdub/node
 const { DeepdubClient } = require("@deepdub/node");
 
 const deepdub = new DeepdubClient("YOUR_KEY");
-await deepdub.connect();
+await deepdub.connect(); // WebSocket by default; open once, reuse
 
-const buffer = await deepdub.generateToBuffer("Hello world", {
+// Streaming (default, fastest)
+const chunks = [];
+for await (const chunk of deepdub.asyncTts("Hello world", {
   locale: "en-US",
   voicePromptId: "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
   model: "dd-etts-4.0",
-});
+  format: "wav", // do not pass sampleRate with wav over WebSocket
+})) {
+  chunks.push(chunk);
+}
 
+// Whole clip at once, still over the WebSocket
+const buffer = await deepdub.generateToBuffer("Hello world", { locale: "en-US", voicePromptId: "...", model: "dd-etts-4.0" });
 await deepdub.generateToFile("./output.wav", "Hello world", { ... });
 ```
+
+There is no `streamTts` method; the streaming method is `asyncTts`.
 
 HTTP mode for REST calls: `new DeepdubClient("KEY", { protocol: "http" })`, then `.get("/voice")`, `.post("/voice", { json: {...} })`.
 

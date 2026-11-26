@@ -90,25 +90,72 @@ Below is a small sample of curated voice presets from our library of **thousands
 
 ## Quick test
 
-Try any preset immediately with the free trial key:
+Try any preset immediately with the free trial key. These examples use the WebSocket API, the default and fastest way to generate speech:
 
 <Tabs>
 <Tab title="Python SDK">
 ```python
+import asyncio
+
 from deepdub import DeepdubClient
 
 client = DeepdubClient(api_key="dd-00000000000000000000000065c9cbfe")
 
-# Storyteller - English
-audio = client.tts(
-    text="Once upon a time, in a land far far away, there lived a brave knight.",
-    voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
-    model="dd-etts-4.0",
-    locale="en-US",
-)
+async def main():
+    audio = bytearray()
+    async with client.async_connect() as conn:
+        # Storyteller - English
+        async for chunk in conn.async_tts(
+            text="Once upon a time, in a land far far away, there lived a brave knight.",
+            voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            model="dd-etts-4.0",
+            locale="en-US",
+            format="wav",
+            sample_rate=16000,
+        ):
+            audio.extend(chunk)
 
-with open("storyteller.mp3", "wb") as f:
-    f.write(audio)
+    with open("storyteller.wav", "wb") as f:
+        f.write(audio)
+
+asyncio.run(main())
+```
+</Tab>
+<Tab title="Python without SDK">
+```python
+import asyncio
+import base64
+import json
+
+import websockets  # pip install "websockets>=14"
+
+async def main():
+    headers = {"x-api-key": "dd-00000000000000000000000065c9cbfe"}
+    async with websockets.connect("wss://wsgw.deepdub.ai/open", additional_headers=headers) as ws:
+        # Storyteller - English
+        await ws.send(json.dumps({
+            "action": "text-to-speech",
+            "model": "dd-etts-4.0",
+            "targetText": "Once upon a time, in a land far far away, there lived a brave knight.",
+            "locale": "en-US",
+            "voicePromptId": "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            "format": "wav",
+            "sampleRate": 16000,
+        }))
+        audio = bytearray()
+        while True:
+            msg = json.loads(await ws.recv())
+            if msg.get("error"):
+                raise RuntimeError(msg)
+            if msg.get("data"):
+                audio += base64.b64decode(msg["data"])
+            if msg.get("isFinished"):
+                break
+
+    with open("storyteller.wav", "wb") as f:
+        f.write(audio)
+
+asyncio.run(main())
 ```
 </Tab>
 <Tab title="JavaScript SDK">
@@ -134,7 +181,7 @@ async function main() {
 main();
 ```
 </Tab>
-<Tab title="cURL">
+<Tab title="cURL (REST)">
 ```bash
 curl -X POST https://restapi.deepdub.ai/api/v1/tts \
   -H "Content-Type: application/json" \
@@ -152,16 +199,19 @@ curl -X POST https://restapi.deepdub.ai/api/v1/tts \
 
 ### More examples
 
+Each snippet goes inside the `async with client.async_connect() as conn:` block above, or into the JavaScript `main()` after `deepdub.connect()`.
+
 <Accordion title="Meditation Guide (English)">
 <Tabs>
 <Tab title="Python">
 ```python
-audio = client.tts(
+async for chunk in conn.async_tts(
     text="Take a deep breath in... and slowly let it out. Feel the tension leaving your body.",
     voice_prompt_id="c0866c1c-0731-45b2-9c90-21be974513b4",
     model="dd-etts-4.0",
     locale="en-US",
-)
+):
+    audio.extend(chunk)
 ```
 </Tab>
 <Tab title="JavaScript">
@@ -179,12 +229,13 @@ await deepdub.generateToFile("./meditation.wav",
 <Tabs>
 <Tab title="Python">
 ```python
-audio = client.tts(
+async for chunk in conn.async_tts(
     text="आज की ताज़ा ख़बरें: प्रधानमंत्री ने नई योजना की घोषणा की।",
     voice_prompt_id="731912b7-7e63-4de9-acf6-b16c4bdb0c9e_prompt-V2-Newscaster-Headlines",
     model="dd-etts-4.0",
     locale="hi-IN",
-)
+):
+    audio.extend(chunk)
 ```
 </Tab>
 <Tab title="JavaScript">
@@ -202,12 +253,13 @@ await deepdub.generateToFile("./news_hindi.wav",
 <Tabs>
 <Tab title="Python">
 ```python
-audio = client.tts(
+async for chunk in conn.async_tts(
     text="Érase una vez, en un reino muy lejano, vivía una princesa valiente.",
     voice_prompt_id="4202cbc4-5862-4af5-83f4-286ef487d593_reading-neutral",
     model="dd-etts-4.0",
     locale="es-ES",
-)
+):
+    audio.extend(chunk)
 ```
 </Tab>
 <Tab title="JavaScript">
@@ -225,12 +277,13 @@ await deepdub.generateToFile("./storyteller_es.wav",
 <Tabs>
 <Tab title="Python">
 ```python
-audio = client.tts(
+async for chunk in conn.async_tts(
     text="Entdecken Sie jetzt unser neuestes Angebot — nur für kurze Zeit verfügbar!",
     voice_prompt_id="24c20fcb-b04c-46fc-82d6-0eabac3cc563_prompt-V2-Commercial-Soft-Sell",
     model="dd-etts-4.0",
     locale="de-DE",
-)
+):
+    audio.extend(chunk)
 ```
 </Tab>
 <Tab title="JavaScript">
@@ -248,12 +301,13 @@ await deepdub.generateToFile("./promo_de.wav",
 <Tabs>
 <Tab title="Python">
 ```python
-audio = client.tts(
+async for chunk in conn.async_tts(
     text="और गेंद जाती है... छक्का! क्या शानदार शॉट!",
     voice_prompt_id="4b51aefb-4d72-4e2f-8a41-6d546b23eba1_sports-commentator-high-energy",
     model="dd-etts-4.0",
     locale="hi-IN",
-)
+):
+    audio.extend(chunk)
 ```
 </Tab>
 <Tab title="JavaScript">

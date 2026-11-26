@@ -7,12 +7,20 @@ description: "Authenticate your requests to the Deepdub API"
 
 Text-to-speech and the other REST and WebSocket APIs authenticate with an API key in the `x-api-key` header. Real-time speech-to-text uses `Authorization: Bearer` instead. See [Real-time speech-to-text](/api-reference/stt/realtime).
 
-```bash
+<CodeGroup>
+```python WebSocket (default)
+websockets.connect(
+    "wss://wsgw.deepdub.ai/open",
+    additional_headers={"x-api-key": "YOUR_API_KEY"},
+)
+```
+```bash REST
 curl -X POST https://restapi.deepdub.ai/api/v1/tts \
   -H "Content-Type: application/json" \
   -H "x-api-key: YOUR_API_KEY" \
   -d '{ ... }'
 ```
+</CodeGroup>
 
 ### Key format
 

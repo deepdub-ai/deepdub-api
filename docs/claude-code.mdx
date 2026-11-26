@@ -25,21 +25,27 @@ curl -o AGENTS.md \
 The `AGENTS.md` file contains the full Deepdub API reference that Claude Code reads automatically. It includes:
 
 - **Project structure** — overview of the monorepo layout
-- **Base URLs** — US, EU, and WebSocket endpoints
+- **Base URLs** — US and EU WebSocket and REST endpoints
 - **Authentication** — API key format and free trial key
-- **REST endpoints** — TTS generation, voice management, gender detection
-- **Python SDK** — `pip install deepdub` with sync/async examples
-- **JavaScript SDK** — `npm install @deepdub/node` with WebSocket and HTTP examples
+- **Default transport** — WebSocket text-to-speech, the fastest path, with the SDK or without it
+- **Streaming Out and Streaming In and Out** — raw WebSocket protocol with a no-SDK client
+- **Speech-to-text** — real-time Hebrew and English transcription over WebSocket
+- **Python SDK** — `pip install deepdub`, WebSocket streaming first, REST one-call second
+- **JavaScript SDK** — `npm install @deepdub/node`, `asyncTts()` streaming first
+- **REST endpoints** — TTS as a second choice, voice management, gender detection
 - **Error codes** — 400, 401, 402, 403, 404, 429, 500 with meanings
 - **Voice presets** — common preset IDs for quick testing
 - **Coding conventions** — project-specific patterns and best practices
 
 ### Key sections
 
-**TTS request body:**
+The file tells Claude Code to use WebSocket for text-to-speech by default and to keep the connection open between requests. REST is the second choice, for one-off files.
+
+**WebSocket request** (`wss://wsgw.deepdub.ai/open`, header `x-api-key`):
 
 ```json
 {
+  "action": "text-to-speech",
   "model": "dd-etts-4.0",
   "targetText": "Hello world",
   "locale": "en-US",
@@ -47,28 +53,25 @@ The `AGENTS.md` file contains the full Deepdub API reference that Claude Code re
 }
 ```
 
-**Python SDK:**
+**With the SDK:**
 
 ```python
-from deepdub import DeepdubClient
-client = DeepdubClient(api_key="YOUR_KEY")
-audio = client.tts(
-    text="Hello", voice_prompt_id="...",
-    model="dd-etts-4.0", locale="en-US",
-)
+async with client.async_connect() as conn:
+    async for chunk in conn.async_tts(
+        text="Hello", voice_prompt_id="...",
+        model="dd-etts-4.0", locale="en-US",
+    ):
+        audio.extend(chunk)
 ```
 
-**JavaScript SDK:**
+**Without the SDK:**
 
-```javascript
-const { DeepdubClient } = require("@deepdub/node");
-const deepdub = new DeepdubClient("YOUR_KEY");
-await deepdub.connect();
-const buffer = await deepdub.generateToBuffer("Hello", {
-  locale: "en-US",
-  voicePromptId: "...",
-  model: "dd-etts-4.0",
-});
+```python
+async with websockets.connect("wss://wsgw.deepdub.ai/open",
+                              additional_headers={"x-api-key": "YOUR_KEY"}) as ws:
+    await ws.send(json.dumps(request))
+    while not (msg := json.loads(await ws.recv())).get("isFinished"):
+        audio += base64.b64decode(msg.get("data") or "")
 ```
 
 **Error responses:**
@@ -96,9 +99,10 @@ Claude Code reads `AGENTS.md` files automatically when it starts a session in yo
 
 After adding the `AGENTS.md`, try asking Claude Code:
 
-- *"Add a TTS endpoint that generates speech from user input"*
+- *"Add a WebSocket TTS client that streams speech from user input"*
+- *"Write the same client without the Deepdub SDK"*
+- *"Transcribe live microphone audio with Deepdub speech-to-text"*
 - *"Integrate the Deepdub Python SDK to classify speaker gender"*
-- *"Create a streaming TTS service using the JavaScript SDK"*
 - *"Upload a custom voice sample via the REST API"*
 
 ## Combining with Cursor

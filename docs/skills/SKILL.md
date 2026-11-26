@@ -1,6 +1,6 @@
 ---
 name: deepdub-api
-description: Deepdub Text-to-Speech API reference for building TTS integrations. Use when the user writes code that calls the Deepdub API, uses the Deepdub Python/JS SDK, generates speech, manages voices, classifies gender, or mentions deepdub, TTS, text-to-speech, or voice cloning.
+description: Deepdub Text-to-Speech and Speech-to-Text API reference. Text-to-speech defaults to the WebSocket API (fastest), with the SDK or without it. Use when the user writes code that calls the Deepdub API, uses the Deepdub Python/JS SDK, generates speech, transcribes audio, manages voices, classifies gender, or mentions deepdub, TTS, text-to-speech, STT, speech-to-text, or voice cloning.
 ---
 
 # Deepdub API
@@ -45,7 +45,7 @@ Use REST `POST /tts` or Python `client.tts()` only for one-off files where laten
 
 ### POST /tts — Generate TTS audio
 
-Returns audio stream (MP3 by default).
+Second choice for text-to-speech; prefer the WebSocket API above. Returns audio stream (MP3 by default).
 
 ```json
 {
@@ -99,48 +99,51 @@ Same as above, but accepts multipart file upload.
 pip install deepdub
 ```
 
-### Synchronous TTS
+### WebSocket streaming (default)
 
 ```python
+import asyncio
+
 from deepdub import DeepdubClient
 
 client = DeepdubClient(api_key="YOUR_KEY")
 
+async def main():
+    audio = bytearray()
+    async with client.async_connect() as conn:  # open once, reuse for every request
+        async for chunk in conn.async_tts(
+            text="Hello world",
+            voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            model="dd-etts-4.0",
+            locale="en-US",
+            format="wav",
+            sample_rate=16000,
+        ):
+            audio.extend(chunk)
+    with open("output.wav", "wb") as f:
+        f.write(audio)
+
+asyncio.run(main())
+```
+
+Streaming in from an LLM: `client.async_stream_connect(model=..., locale=..., voice_prompt_id=...)`, then `async_stream_text()`, `async_stream_end()`, and `async_stream_recv_audio()` until it returns `None`.
+
+### One call over REST (second choice)
+
+Only for one-off files where latency does not matter:
+
+```python
 audio = client.tts(
     text="Hello world",
     voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
     model="dd-etts-4.0",
     locale="en-US",
 )
-
 with open("output.mp3", "wb") as f:
     f.write(audio)
 ```
 
-### Async streaming
-
-```python
-import asyncio
-
-async def stream():
-    async with client.async_connect() as conn:
-        audio = bytearray()
-        async for chunk in conn.async_tts(
-            text="Streaming audio",
-            voice_prompt_id="...",
-            model="dd-etts-4.0",
-            format="mp3",
-        ):
-            audio.extend(chunk)
-    with open("streamed.mp3", "wb") as f:
-        f.write(audio)
-
-asyncio.run(stream())
-```
-
 ### Other SDK methods
-
-- `client.tts(...)` — sync TTS, returns bytes
 
 - `client.classify_gender(data=Path("audio.wav"))` — gender detection
 - `client.list_voices()` — list voice prompts
@@ -157,14 +160,32 @@ Env var: `DEEPDUB_API_KEY` (used if `api_key` not passed to constructor).
 npm install @deepdub/node
 ```
 
-### WebSocket (default, streaming)
+### WebSocket streaming (default)
 
 ```javascript
 const { DeepdubClient } = require("@deepdub/node");
 
 const deepdub = new DeepdubClient("YOUR_KEY");
-await deepdub.connect();
+await deepdub.connect(); // open once, reuse for every request
 
+const chunks = [];
+for await (const chunk of deepdub.asyncTts("Hello world", {
+  locale: "en-US",
+  voicePromptId: "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+  model: "dd-etts-4.0",
+  format: "wav", // do not pass sampleRate with wav over WebSocket
+})) {
+  chunks.push(chunk);
+}
+```
+
+There is no `streamTts` method; the streaming method is `asyncTts`.
+
+### Whole clip at once
+
+Still over the WebSocket, but waits for the full clip:
+
+```javascript
 const buffer = await deepdub.generateToBuffer("Hello world", {
   locale: "en-US",
   voicePromptId: "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
@@ -199,9 +220,9 @@ Env var: `DEEPDUB_API_KEY`.
 
 ---
 
-## Streaming Out API (raw WebSocket)
+## Streaming Out API (raw WebSocket, no SDK)
 
-One complete text per request; audio streams back. Connect to `wss://wsgw.deepdub.ai/open` with header `x-api-key`.
+One complete text per request; audio streams back. Connect to `wss://wsgw.deepdub.ai/open` (EU: `wss://wsgw.eu.deepdub.ai/open`) with header `x-api-key`.
 
 Send one JSON message, receive chunked audio:
 
@@ -217,7 +238,34 @@ Send one JSON message, receive chunked audio:
 
 `action` must be `text-to-speech`. Same optional fields as `POST /tts`; `format` also accepts `wav` and `s16le` here and defaults to `wav`.
 
-Response chunks: `{ "generationId": "...", "index": 0, "data": "<base64>", "isFinished": false }` ... `{ "generationId": "...", "data": "", "isFinished": true }`. Audio is in `data`, not `audio`.
+Response chunks: `{ "generationId": "...", "index": 0, "data": "<base64>", "isFinished": false }` ... `{ "generationId": "...", "data": "", "isFinished": true }`. Audio is in `data`, not `audio`. The first message is an acknowledgement with empty `data`.
+
+```python
+import asyncio, base64, json
+import websockets  # websockets>=14
+
+async def main():
+    async with websockets.connect("wss://wsgw.deepdub.ai/open",
+                                  additional_headers={"x-api-key": "YOUR_KEY"}) as ws:
+        await ws.send(json.dumps({
+            "action": "text-to-speech", "model": "dd-etts-4.0", "targetText": "Hello world",
+            "locale": "en-US", "voicePromptId": "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            "format": "wav", "sampleRate": 16000,
+        }))
+        audio = bytearray()
+        while True:
+            msg = json.loads(await ws.recv())
+            if msg.get("error"):
+                raise RuntimeError(msg)
+            if msg.get("data"):
+                audio += base64.b64decode(msg["data"])
+            if msg.get("isFinished"):
+                break
+    with open("output.wav", "wb") as f:
+        f.write(audio)
+
+asyncio.run(main())
+```
 
 ## Real-time speech-to-text
 
