@@ -1,9 +1,10 @@
 ---
 openapi: post /tts
+title: REST Endpoint for Testing
 ---
 
 <Tip>
-  WebSocket is the default and the fastest way to generate speech: the connection stays open between requests and audio streams back in chunks. Use the [Streaming Out API](/api-reference/websocket/overview) unless you only need a one-off file.
+  This endpoint is for testing and one-off files. For production, use WebSocket — it is the default and the fastest way to generate speech: the connection stays open between requests and audio streams back in chunks. Use [Generate Audio Streamed](/api-reference/websocket/overview) for complete text, or [LLM Integration / Voice Agents](/api-reference/websocket/streaming) when text arrives token by token.
 </Tip>
 
 ## Regions
@@ -69,7 +70,7 @@ The REST API streams audio as raw bytes in the HTTP response body. Supported for
 | `mulaw` | 8-bit µ-law encoding, commonly used in telephony. Defaults to 8000 Hz if no sample rate is specified. |
 
 <Warning>
-  The REST API supports `mp3`, `opus`, and `mulaw` only. For `wav` or `s16le` output, use the [Streaming Out API](/api-reference/websocket/overview).
+  The REST API supports `mp3`, `opus`, and `mulaw` only. For `wav` or `s16le` output, use [Generate Audio Streamed](/api-reference/websocket/overview).
 </Warning>
 
 ## Sample rates
@@ -82,11 +83,11 @@ Every successful response carries an `x-generation-id` header identifying the ge
 
 ### REST vs WebSocket comparison
 
-| Feature | REST API | Streaming Out API |
-|---------|----------|-------------------|
+| Feature | REST endpoint for testing | Generate Audio Streamed |
+|---------|---------------------------|-------------------------|
 | **Delivery** | Streaming HTTP response (chunked audio bytes) | Chunked audio delivered incrementally as base64-encoded JSON messages |
 | **Formats** | `mp3`, `opus`, `mulaw` | `wav` (default), `mp3`, `opus`, `mulaw`, `s16le` |
-| **Text streamed in** | No | No — use [Streaming In and Streaming Out](/api-reference/websocket/streaming) |
+| **Text streamed in** | No | No — use [LLM Integration / Voice Agents](/api-reference/websocket/streaming) |
 | **Default format** | `mp3` | `wav` |
 | **Default mulaw sample rate** | 8000 Hz | 8000 Hz |
-| **Best for** | Simple integrations, file generation | Real-time playback, low-latency applications |
+| **Best for** | Testing, one-off files | Production, real-time playback, low-latency applications |

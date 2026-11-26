@@ -3,34 +3,34 @@
   "info": {
     "title": "Deepdub Text-to-Speech WebSocket",
     "version": "1.0.0",
-    "description": "WebSocket text-to-speech. Streaming Out sends one complete text. Streaming In and Out accepts text as it is produced."
+    "description": "WebSocket text-to-speech. Generate Audio Streamed sends one complete text. LLM Integration / Voice Agents accepts text as it is produced."
   },
   "servers": {
     "streamingOutUs": {
       "host": "wsgw.deepdub.ai",
       "protocol": "wss",
-      "description": "Streaming Out, US. Authenticate with the x-api-key header."
+      "description": "Generate Audio Streamed, US. Authenticate with the x-api-key header."
     },
     "streamingOutEu": {
       "host": "wsgw.eu.deepdub.ai",
       "protocol": "wss",
-      "description": "Streaming Out, EU. Authenticate with the x-api-key header."
+      "description": "Generate Audio Streamed, EU. Authenticate with the x-api-key header."
     },
     "streamingInUs": {
       "host": "wss.deepdub.ai",
       "protocol": "wss",
-      "description": "Streaming In and Out, US. Authenticate with the x-api-key header."
+      "description": "LLM Integration / Voice Agents, US. Authenticate with the x-api-key header."
     },
     "streamingInEu": {
       "host": "wss.eu.deepdub.ai",
       "protocol": "wss",
-      "description": "Streaming In and Out, EU. Authenticate with the x-api-key header."
+      "description": "LLM Integration / Voice Agents, EU. Authenticate with the x-api-key header."
     }
   },
   "channels": {
     "streamingOut": {
       "address": "/open",
-      "title": "Streaming Out",
+      "title": "Generate Audio Streamed",
       "description": "Send one complete text and receive audio chunks.",
       "servers": [
         { "$ref": "#/servers/streamingOutUs" },
@@ -42,7 +42,7 @@
     },
     "streamingInOut": {
       "address": "/ws",
-      "title": "Streaming In and Out",
+      "title": "LLM Integration / Voice Agents",
       "description": "Send stream-config, then stream-text as text arrives, then end-stream.",
       "servers": [
         { "$ref": "#/servers/streamingInUs" },

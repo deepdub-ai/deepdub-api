@@ -31,9 +31,9 @@
     "/tts": {
       "post": {
         "operationId": "generateTTS",
-        "description": "Generate and stream text-to-speech audio based on the provided text. Returns an audio stream in the specified format (default MP3). Supported formats: `mp3`, `opus`, `mulaw`. For `wav` or `s16le` output, use the WebSocket API.",
+        "description": "Generate text-to-speech audio from the provided text, for testing and one-off files. Returns an audio stream in the specified format (default MP3). Supported formats: `mp3`, `opus`, `mulaw`. For production, or for `wav` or `s16le` output, use the WebSocket API.",
         "tags": ["Text-to-Speech"],
-        "summary": "Generate and stream text-to-speech audio",
+        "summary": "REST Endpoint for Testing",
         "parameters": [
           {
             "description": "API Key",

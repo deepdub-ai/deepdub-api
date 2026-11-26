@@ -11,16 +11,16 @@ WebSocket is the default and the fastest way to generate speech. Open the connec
 
 <CardGroup cols={3}>
 
-<Card title="Streaming Out (default)" icon="plug" href="/api-reference/websocket/overview">
+<Card title="Generate Audio Streamed (default)" icon="plug" href="/api-reference/websocket/overview">
   Send one complete text over a WebSocket and stream the audio back.
 </Card>
 
-<Card title="Streaming In and Out" icon="arrows-left-right" href="/api-reference/websocket/streaming">
+<Card title="LLM Integration / Voice Agents" icon="arrows-left-right" href="/api-reference/websocket/streaming">
   Stream text in as an LLM produces it and stream the audio back.
 </Card>
 
-<Card title="REST" icon="code" href="/api-reference/tts/generate-and-stream-tts-audio">
-  One HTTP request per clip, for one-off files.
+<Card title="REST Endpoint for Testing" icon="code" href="/api-reference/tts/generate-and-stream-tts-audio">
+  One HTTP request per clip, for testing and one-off files.
 </Card>
 
 </CardGroup>
@@ -39,10 +39,10 @@ WebSocket is the default and the fastest way to generate speech. Open the connec
 
 | API | Protocol | Endpoint | Auth |
 |-----|----------|----------|------|
-| Text-to-Speech Streaming Out (default) | WSS | `wss://wsgw.deepdub.ai/open` | `x-api-key` header |
-| Text-to-Speech Streaming In and Out | WSS | `wss://wss.deepdub.ai/ws` | `x-api-key` header |
+| Text-to-Speech: Generate Audio Streamed (default) | WSS | `wss://wsgw.deepdub.ai/open` | `x-api-key` header |
+| Text-to-Speech: LLM Integration / Voice Agents | WSS | `wss://wss.deepdub.ai/ws` | `x-api-key` header |
 | Speech-to-Text | WSS | `wss://wsgw.deepdub.ai/transcribe-websocket` | `Authorization: Bearer` header, or `?x-api-key=` in a browser |
-| Text-to-Speech REST | HTTPS | `https://restapi.deepdub.ai/api/v1/tts` | `x-api-key` header |
+| Text-to-Speech: REST Endpoint for Testing | HTTPS | `https://restapi.deepdub.ai/api/v1/tts` | `x-api-key` header |
 
 Text-to-Speech also runs in the EU: insert `.eu` before `.deepdub.ai` in the host. See [Authentication](/authentication) for keys and regions.
 

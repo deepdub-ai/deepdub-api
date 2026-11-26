@@ -12,8 +12,8 @@ Every API runs in two regions. The EU host is the US host with `.eu` inserted be
 | API | US (default) | EU |
 |-----|--------------|-----|
 | REST | `https://restapi.deepdub.ai/api/v1` | `https://restapi.eu.deepdub.ai/api/v1` |
-| Streaming Out | `wss://wsgw.deepdub.ai/open` | `wss://wsgw.eu.deepdub.ai/open` |
-| Streaming In and Out | `wss://wss.deepdub.ai/ws` | `wss://wss.eu.deepdub.ai/ws` |
+| Generate Audio Streamed | `wss://wsgw.deepdub.ai/open` | `wss://wsgw.eu.deepdub.ai/open` |
+| LLM Integration / Voice Agents | `wss://wss.deepdub.ai/ws` | `wss://wss.eu.deepdub.ai/ws` |
 
 An API key is bound to one region.
 
@@ -34,16 +34,16 @@ Store production keys in a secrets manager, never in code.
 Use WebSocket for text-to-speech by default. It is the fastest path: open one connection, keep it open, and send every request on it. Audio streams back in chunks while it is generated.
 
 - With the SDK: Python `conn.async_tts()` inside `client.async_connect()`, or JavaScript `deepdub.asyncTts()` after `deepdub.connect()`.
-- Without the SDK: the raw [Streaming Out API](#streaming-out-api-raw-websocket) at `wss://wsgw.deepdub.ai/open`.
-- Text arriving token by token from an LLM: Streaming In and Out at `wss://wss.deepdub.ai/ws`.
+- Without the SDK: the raw [Generate Audio Streamed API](#generate-audio-streamed-api-raw-websocket-no-sdk) at `wss://wsgw.deepdub.ai/open`.
+- Text arriving token by token from an LLM (voice agents): LLM Integration / Voice Agents at `wss://wss.deepdub.ai/ws`.
 
-Use REST `POST /tts` or Python `client.tts()` only for one-off files where latency does not matter.
+Use the REST endpoint (`POST /tts`) or Python `client.tts()` only for testing and one-off files where latency does not matter.
 
 ---
 
 ## REST API Endpoints
 
-### POST /tts — Generate TTS audio
+### POST /tts — REST endpoint for testing
 
 Second choice for text-to-speech; prefer the WebSocket API above. Returns audio stream (MP3 by default).
 
@@ -220,7 +220,7 @@ Env var: `DEEPDUB_API_KEY`.
 
 ---
 
-## Streaming Out API (raw WebSocket, no SDK)
+## Generate Audio Streamed API (raw WebSocket, no SDK)
 
 One complete text per request; audio streams back. Connect to `wss://wsgw.deepdub.ai/open` (EU: `wss://wsgw.eu.deepdub.ai/open`) with header `x-api-key`.
 
@@ -277,7 +277,7 @@ Server messages carry `tokens` (`text`, `start_ms`, `end_ms`, `confidence`, `is_
 
 `translation` and `enable_speaker_diarization` are rejected. 503 `no_capacity` closes with 1013; retry with backoff. Full page: https://docs.deepdub.ai/api-reference/stt/realtime
 
-## Streaming In and Streaming Out API (raw WebSocket)
+## LLM Integration / Voice Agents API (raw WebSocket)
 
 Use when the text is not complete up front (e.g. streaming from an LLM). Connect to `wss://wss.deepdub.ai/ws`, send `stream-config` once, then `stream-text` per fragment, then `end-stream`. Full reference: https://docs.deepdub.ai/api-reference/websocket/streaming
 

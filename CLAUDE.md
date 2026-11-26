@@ -33,8 +33,8 @@ Both scripts require a valid API key set in the script (or via `DEEPDUB_API_KEY`
 - **Free trial key**: `dd-00000000000000000000000065c9cbfe` (rate-limited by IP)
 - **Base URLs** — every API runs in two regions; the EU host is the US host with `.eu` inserted before `.deepdub.ai`:
   - REST: `https://restapi.deepdub.ai/api/v1` / `https://restapi.eu.deepdub.ai/api/v1`
-  - Streaming Out WebSocket: `wss://wsgw.deepdub.ai/open` / `wss://wsgw.eu.deepdub.ai/open`
-  - Streaming In and Out WebSocket: `wss://wss.deepdub.ai/ws` / `wss://wss.eu.deepdub.ai/ws`
+  - Generate Audio Streamed WebSocket: `wss://wsgw.deepdub.ai/open` / `wss://wsgw.eu.deepdub.ai/open`
+  - LLM Integration / Voice Agents WebSocket: `wss://wss.deepdub.ai/ws` / `wss://wss.eu.deepdub.ai/ws`
   - Managed Dubbing is US-only: `https://dubbing.deepdub.app`
 - **Rate limits**: 5 concurrent per customer, 3 concurrent per IP
 

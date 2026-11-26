@@ -1,5 +1,5 @@
 ---
-title: Streaming Out API
+title: Generate Audio Streamed
 description: "Send one complete text and stream the generated audio back over a WebSocket"
 asyncapi: "asyncapi.json streamingOut"
 playground: "none"
@@ -12,11 +12,11 @@ You send one complete text, and the audio **streams out** to you as it is genera
 This is the default text-to-speech API and the fastest one. Open the connection once and keep sending requests on it: each request skips the HTTP and TLS setup, and you can run several generations on one connection at the same time. Jump to the [code examples](#code-examples) for a client with the SDK and one without it.
 
 <Info>
-  This endpoint takes the same generation parameters as the [REST endpoint](/api-reference/tts/generate-and-stream-tts-audio), which is the second choice for one-off files. It supports more formats than REST, including `wav` and raw `s16le`.
+  This endpoint takes the same generation parameters as the [REST endpoint for testing](/api-reference/tts/generate-and-stream-tts-audio), which is meant for quick tests and one-off files. It supports more formats than REST, including `wav` and raw `s16le`.
 </Info>
 
 <Note>
-  If your text is not complete up front — for example it arrives token-by-token from an LLM — you want text to stream **in** as well. Use the [Streaming In and Streaming Out API](/api-reference/websocket/streaming) (`/ws`) for that. This page documents the single-request `text-to-speech` protocol (`/open`).
+  If your text is not complete up front — for example it arrives token-by-token from an LLM, as in a voice agent — use the [LLM Integration / Voice Agents API](/api-reference/websocket/streaming) (`/ws`) instead, which accepts text as it is produced. This page documents the single-request `text-to-speech` protocol (`/open`).
 </Note>
 
 ## Connection
@@ -292,16 +292,16 @@ Audio chunks are delivered as base64-encoded data in JSON messages.
 
 Valid values are `8000`, `16000`, `22050`, `24000`, `32000`, `36000`, `44100`, and `48000` Hz. The internal generation runs at 48 kHz and is resampled to the requested rate. If no sample rate is specified, `mulaw` defaults to 8000 Hz.
 
-### REST vs Streaming Out
+### REST vs Generate Audio Streamed
 
-| Feature | REST API | Streaming Out API |
-|---------|----------|-------------------|
+| Feature | REST endpoint for testing | Generate Audio Streamed |
+|---------|---------------------------|-------------------------|
 | **Delivery** | Streaming HTTP response (chunked audio bytes) | Chunked audio delivered incrementally as base64-encoded JSON messages |
 | **Formats** | `mp3`, `opus`, `mulaw` | `wav` (default), `mp3`, `opus`, `mulaw`, `s16le` |
-| **Text streamed in** | No | No — use [Streaming In and Streaming Out](/api-reference/websocket/streaming) |
+| **Text streamed in** | No | No — use [LLM Integration / Voice Agents](/api-reference/websocket/streaming) |
 | **Default format** | `mp3` | `wav` |
 | **Default mulaw sample rate** | 8000 Hz | 8000 Hz |
-| **Best for** | One-off files where latency does not matter | Default: real-time playback, voice agents, lowest latency |
+| **Best for** | Testing and one-off files where latency does not matter | Default: real-time playback, lowest latency |
 
 ## Code examples
 

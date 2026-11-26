@@ -160,7 +160,7 @@ asyncio.run(main())
 |--------|----------|----------|
 | **Text-to-Speech WebSocket** (default, fastest) | `wss://wsgw.deepdub.ai/open` | Real-time streaming with chunked audio delivery |
 | **Speech-to-Text WebSocket** | `wss://wsgw.deepdub.ai/transcribe-websocket` | Live transcription, word by word |
-| Text-to-Speech REST | `https://restapi.deepdub.ai/api/v1` | One-off files, voice management |
+| Text-to-Speech REST | `https://restapi.deepdub.ai/api/v1` | Testing, one-off files, voice management |
 
 ## Quick links
 
@@ -170,12 +170,12 @@ asyncio.run(main())
   Generate your first audio over WebSocket, with or without the SDK.
 </Card>
 
-<Card title="Streaming Out API" icon="plug" href="/api-reference/websocket/overview">
+<Card title="Generate Audio Streamed" icon="plug" href="/api-reference/websocket/overview">
   The default text-to-speech API. Send one complete text and stream the audio back over a WebSocket.
 </Card>
 
-<Card title="Streaming In and Streaming Out API" icon="arrows-left-right" href="/api-reference/websocket/streaming">
-  Stream text in as an LLM produces it and stream the audio back.
+<Card title="LLM Integration / Voice Agents" icon="arrows-left-right" href="/api-reference/websocket/streaming">
+  Stream text in as an LLM produces it and stream the audio back. Built for voice agents.
 </Card>
 
 <Card title="Speech-to-Text" icon="closed-captioning" href="/api-reference/stt/realtime">

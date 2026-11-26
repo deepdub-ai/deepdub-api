@@ -13,7 +13,7 @@ All you need is:
 
 WebSocket is the default and the fastest way to generate speech. You open the connection once and reuse it for every request, so each request skips the HTTP and TLS setup. Audio comes back in chunks while it is still being generated, so playback can start before the whole clip is ready.
 
-Both examples below use the [Streaming Out API](/api-reference/websocket/overview) at `wss://wsgw.deepdub.ai/open` and save the audio to `output.wav`.
+Both examples below use [Generate Audio Streamed](/api-reference/websocket/overview) at `wss://wsgw.deepdub.ai/open` and save the audio to `output.wav`.
 
 ### With the SDK
 
@@ -173,7 +173,7 @@ ws.on("message", (raw) => {
 </Tabs>
 
 <Tip>
-  Keep the socket open and send the next request on it. A request on an open connection skips the handshake, which is what makes WebSocket the fastest option. If your text arrives token by token from an LLM, use [Streaming In and Streaming Out](/api-reference/websocket/streaming) instead.
+  Keep the socket open and send the next request on it. A request on an open connection skips the handshake, which is what makes WebSocket the fastest option. If your text arrives token by token from an LLM, as in a voice agent, use [LLM Integration / Voice Agents](/api-reference/websocket/streaming) instead.
 </Tip>
 
 ## Advanced generation options
@@ -201,7 +201,7 @@ async for chunk in conn.async_tts(
 
 ## Other ways to generate
 
-Use these when you need a single file and latency does not matter, or when WebSocket is not available in your environment.
+Use these for testing, when you need a single file and latency does not matter, or when WebSocket is not available in your environment.
 
 <AccordionGroup>
 
@@ -275,7 +275,7 @@ main();
 
 <CardGroup cols={2}>
 
-<Card title="Streaming Out API" icon="plug" href="/api-reference/websocket/overview">
+<Card title="Generate Audio Streamed" icon="plug" href="/api-reference/websocket/overview">
   Every WebSocket request field, response message, and error.
 </Card>
 
