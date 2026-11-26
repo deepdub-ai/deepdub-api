@@ -12,7 +12,7 @@ Every API runs in two regions. The EU host is the US host with `.eu` inserted be
 | API | US (default) | EU |
 |-----|--------------|-----|
 | REST | `https://restapi.deepdub.ai/api/v1` | `https://restapi.eu.deepdub.ai/api/v1` |
-| Streaming Out | `wss://wsapi.deepdub.ai/open` | `wss://wsapi.eu.deepdub.ai/open` |
+| Streaming Out | `wss://wsgw.deepdub.ai/open` | `wss://wsgw.eu.deepdub.ai/open` |
 | Streaming In and Out | `wss://wss.deepdub.ai/ws` | `wss://wss.eu.deepdub.ai/ws` |
 
 An API key is bound to one region.
@@ -28,6 +28,16 @@ Store production keys in a secrets manager, never in code.
 ## Default Model
 
 `dd-etts-4.0` — always use this unless the user specifies otherwise.
+
+## Default transport
+
+Use WebSocket for text-to-speech by default. It is the fastest path: open one connection, keep it open, and send every request on it. Audio streams back in chunks while it is generated.
+
+- With the SDK: Python `conn.async_tts()` inside `client.async_connect()`, or JavaScript `deepdub.asyncTts()` after `deepdub.connect()`.
+- Without the SDK: the raw [Streaming Out API](#streaming-out-api-raw-websocket) at `wss://wsgw.deepdub.ai/open`.
+- Text arriving token by token from an LLM: Streaming In and Out at `wss://wss.deepdub.ai/ws`.
+
+Use REST `POST /tts` or Python `client.tts()` only for one-off files where latency does not matter.
 
 ---
 
@@ -191,7 +201,7 @@ Env var: `DEEPDUB_API_KEY`.
 
 ## Streaming Out API (raw WebSocket)
 
-One complete text per request; audio streams back. Connect to `wss://wsapi.deepdub.ai/open` with header `x-api-key`.
+One complete text per request; audio streams back. Connect to `wss://wsgw.deepdub.ai/open` with header `x-api-key`.
 
 Send one JSON message, receive chunked audio:
 

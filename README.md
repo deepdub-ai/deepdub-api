@@ -48,7 +48,7 @@ Ensure to include your API key in the WebSocket handshake as follows:
 
 ```python
 import websocket
-async with websockets.connect("wss://wsapi.deepdub.ai/open", extra_headers={"x-api-key": api_key}) as websocket:
+async with websockets.connect("wss://wsgw.deepdub.ai/open", extra_headers={"x-api-key": api_key}) as websocket:
     pass
 ```
 
@@ -178,7 +178,7 @@ from audiosample import AudioSample
 
 async def text_to_speech():
     # Define the WebSocket server URL and the API key
-    websocket_url = "wss://wsapi.deepdub.ai/open"
+    websocket_url = "wss://wsgw.deepdub.ai/open"
     api_key = "Your API Key Here"
     voice_prompt_id = "your-prompt-here"
 
@@ -324,7 +324,7 @@ def generate_segments_from_text(xml_content):
 
 async def create_audio_description_from_file(xml_content):
     # Define the WebSocket server URL and the API key
-    websocket_url = "wss://wsapi.deepdub.ai/open"
+    websocket_url = "wss://wsgw.deepdub.ai/open"
     api_key = "Your API Key Here"
 
     # Define custom headers

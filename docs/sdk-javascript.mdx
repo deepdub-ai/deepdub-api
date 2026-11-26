@@ -59,6 +59,39 @@ For HTTP protocol, no connection step is needed.
 
 ---
 
+## Stream audio (default, fastest)
+
+`asyncTts()` yields audio chunks while they are still being generated, so playback can start right away. Keep the connection open and reuse it for the next request.
+
+```javascript
+const fs = require("fs");
+const { DeepdubClient } = require("@deepdub/node");
+
+async function main() {
+  const deepdub = new DeepdubClient("dd-your-api-key");
+  await deepdub.connect();
+
+  const chunks = [];
+  for await (const chunk of deepdub.asyncTts("Hello, welcome to Deepdub!", {
+    locale: "en-US",
+    voicePromptId: "your-voice-id",
+    model: "dd-etts-4.0",
+    format: "wav",
+  })) {
+    chunks.push(chunk); // play each chunk here for real-time playback
+  }
+
+  fs.writeFileSync("output.wav", Buffer.concat(chunks));
+  deepdub.disconnect();
+}
+
+main();
+```
+
+**Yields:** `Buffer` — audio chunks as they are generated. The first chunk carries the WAV header.
+
+To call the same API without the SDK, see the [Streaming Out API](/api-reference/websocket/overview#without-the-sdk).
+
 ## Generate to buffer
 
 Generate audio and receive a `Buffer` of WAV data:

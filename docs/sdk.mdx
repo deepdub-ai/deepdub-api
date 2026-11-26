@@ -36,7 +36,7 @@ client = DeepdubClient()
   Base URL for the REST API. Falls back to `DEEPDUB_BASE_URL` environment variable.
 </ParamField>
 
-<ParamField body="base_websocket_url" type="string" default="wss://wsapi.deepdub.ai/open">
+<ParamField body="base_websocket_url" type="string" default="wss://wsgw.deepdub.ai/open">
   Base URL for the WebSocket API. Falls back to `DEEPDUB_BASE_WEBSOCKET_URL` environment variable.
 </ParamField>
 
@@ -45,19 +45,113 @@ client = DeepdubClient()
 </ParamField>
 
 <ParamField body="eu" type="boolean" default="false">
-  Use EU region endpoints (`restapi.eu.deepdub.ai`, `wsapi.eu.deepdub.ai`). Falls back to `DD_EU` environment variable (`"1"` to enable).
+  Use EU region endpoints (`restapi.eu.deepdub.ai`, `wsgw.eu.deepdub.ai`). Falls back to `DD_EU` environment variable (`"1"` to enable).
 </ParamField>
 
 ### Region endpoints
 
 | Region | REST API | WebSocket API |
 |--------|----------|---------------|
-| **US (default)** | `https://restapi.deepdub.ai/api/v1` | `wss://wsapi.deepdub.ai/open` |
-| **EU** | `https://restapi.eu.deepdub.ai/api/v1` | `wss://wsapi.eu.deepdub.ai/open` |
+| **US (default)** | `https://restapi.deepdub.ai/api/v1` | `wss://wsgw.deepdub.ai/open` |
+| **EU** | `https://restapi.eu.deepdub.ai/api/v1` | `wss://wsgw.eu.deepdub.ai/open` |
 
 ---
 
-## Text-to-Speech
+## WebSocket TTS (default)
+
+WebSocket is the default and the fastest way to generate speech. Open the connection once with `async_connect()` and run every request on it. Audio arrives in chunks while it is still being generated.
+
+### `async_tts()` — Streaming generation
+
+Stream audio chunks over WebSocket for low-latency playback. Must be used within an `async_connect()` context.
+
+```python
+import asyncio
+from deepdub import DeepdubClient
+
+client = DeepdubClient(api_key="dd-your-api-key")
+
+async def stream_audio():
+    audio_data = bytearray()
+    async with client.async_connect() as conn:
+        async for chunk in conn.async_tts(
+            text="Streaming audio in real time!",
+            voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            model="dd-etts-4.0",
+            locale="en-US",
+            format="wav",
+            sample_rate=16000,
+        ):
+            audio_data.extend(chunk)
+            print(f"Received chunk: {len(chunk)} bytes")
+
+    with open("streamed.wav", "wb") as f:
+        f.write(audio_data)
+    print(f"Total audio: {len(audio_data)} bytes")
+
+asyncio.run(stream_audio())
+```
+
+**Yields:** `bytes` — audio chunks as they are generated.
+
+To call the same API without the SDK, see the [Streaming Out API](/api-reference/websocket/overview#without-the-sdk).
+
+#### Parameters
+
+Same as `tts()` under [REST TTS](#rest-tts) below, plus:
+
+<ParamField body="generation_id" type="string">
+  Optional UUID for request tracking. Auto-generated if not provided.
+</ParamField>
+
+<ParamField body="target_gender" type="string">
+  Target gender for the output voice.
+</ParamField>
+
+<ParamField body="verbose" type="bool" default="false">
+  Print debug information about sent/received messages.
+</ParamField>
+
+### Multiple concurrent generations
+
+The WebSocket connection supports multiplexing — run multiple TTS requests on the same connection:
+
+```python
+import asyncio
+from deepdub import DeepdubClient
+
+client = DeepdubClient(api_key="dd-your-api-key")
+
+async def generate_multiple():
+    async with client.async_connect() as conn:
+        async def generate_one(text, filename):
+            audio = bytearray()
+            async for chunk in conn.async_tts(
+                text=text,
+                voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+                model="dd-etts-4.0",
+                locale="en-US",
+                format="wav",
+                sample_rate=16000,
+            ):
+                audio.extend(chunk)
+            with open(filename, "wb") as f:
+                f.write(audio)
+
+        await asyncio.gather(
+            generate_one("First sentence.", "out1.wav"),
+            generate_one("Second sentence.", "out2.wav"),
+            generate_one("Third sentence.", "out3.wav"),
+        )
+
+asyncio.run(generate_multiple())
+```
+
+---
+
+## REST TTS
+
+Use `tts()` when you need one file and latency does not matter. It sends one HTTP request and returns the whole clip.
 
 ### `tts()` — Synchronous generation
 
@@ -176,94 +270,6 @@ audio_data = client.tts(
 
 with open("cloned_output.mp3", "wb") as f:
     f.write(audio_data)
-```
-
----
-
-## Async / WebSocket TTS
-
-### `async_tts()` — Streaming generation
-
-Stream audio chunks over WebSocket for low-latency playback. Must be used within an `async_connect()` context.
-
-```python
-import asyncio
-from deepdub import DeepdubClient
-
-client = DeepdubClient(api_key="dd-your-api-key")
-
-async def stream_audio():
-    audio_data = bytearray()
-    async with client.async_connect() as conn:
-        async for chunk in conn.async_tts(
-            text="Streaming audio in real time!",
-            voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
-            model="dd-etts-4.0",
-            locale="en-US",
-            format="wav",
-            sample_rate=16000,
-        ):
-            audio_data.extend(chunk)
-            print(f"Received chunk: {len(chunk)} bytes")
-
-    with open("streamed.wav", "wb") as f:
-        f.write(audio_data)
-    print(f"Total audio: {len(audio_data)} bytes")
-
-asyncio.run(stream_audio())
-```
-
-**Yields:** `bytes` — audio chunks as they are generated.
-
-#### Parameters
-
-Same as `tts()`, plus:
-
-<ParamField body="generation_id" type="string">
-  Optional UUID for request tracking. Auto-generated if not provided.
-</ParamField>
-
-<ParamField body="target_gender" type="string">
-  Target gender for the output voice.
-</ParamField>
-
-<ParamField body="verbose" type="bool" default="false">
-  Print debug information about sent/received messages.
-</ParamField>
-
-### Multiple concurrent generations
-
-The WebSocket connection supports multiplexing — run multiple TTS requests on the same connection:
-
-```python
-import asyncio
-from deepdub import DeepdubClient
-
-client = DeepdubClient(api_key="dd-your-api-key")
-
-async def generate_multiple():
-    async with client.async_connect() as conn:
-        async def generate_one(text, filename):
-            audio = bytearray()
-            async for chunk in conn.async_tts(
-                text=text,
-                voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
-                model="dd-etts-4.0",
-                locale="en-US",
-                format="wav",
-                sample_rate=16000,
-            ):
-                audio.extend(chunk)
-            with open(filename, "wb") as f:
-                f.write(audio)
-
-        await asyncio.gather(
-            generate_one("First sentence.", "out1.wav"),
-            generate_one("Second sentence.", "out2.wav"),
-            generate_one("Third sentence.", "out3.wav"),
-        )
-
-asyncio.run(generate_multiple())
 ```
 
 ---
@@ -444,7 +450,7 @@ export DEEPDUB_API_KEY=dd-your-key
 |----------|-------------|---------|
 | `DEEPDUB_API_KEY` | API key for authentication | — |
 | `DEEPDUB_BASE_URL` | REST API base URL | `https://restapi.deepdub.ai/api/v1` |
-| `DEEPDUB_BASE_WEBSOCKET_URL` | WebSocket API base URL | `wss://wsapi.deepdub.ai/open` |
+| `DEEPDUB_BASE_WEBSOCKET_URL` | WebSocket API base URL | `wss://wsgw.deepdub.ai/open` |
 | `DEEPDUB_BASE_WEBSOCKET_STREAMING_URL` | Streaming WebSocket base URL | `wss://wss.deepdub.ai/ws` |
 | `DD_EU` | Use EU endpoints (`"1"` to enable) | `"0"` |
 

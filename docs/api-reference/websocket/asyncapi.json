@@ -7,12 +7,12 @@
   },
   "servers": {
     "streamingOutUs": {
-      "host": "wsapi.deepdub.ai",
+      "host": "wsgw.deepdub.ai",
       "protocol": "wss",
       "description": "Streaming Out, US. Authenticate with the x-api-key header."
     },
     "streamingOutEu": {
-      "host": "wsapi.eu.deepdub.ai",
+      "host": "wsgw.eu.deepdub.ai",
       "protocol": "wss",
       "description": "Streaming Out, EU. Authenticate with the x-api-key header."
     },

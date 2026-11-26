@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: "Generate your first TTS audio in under 5 minutes"
+description: "Generate your first audio over WebSocket in under 5 minutes"
 ---
 
 ## Prerequisites
@@ -9,19 +9,221 @@ All you need is:
 - **Free trial API key:** `dd-00000000000000000000000065c9cbfe`
 - **A voice preset** — see [Voice Presets](/voice-presets) for the full list
 
-## Generate speech with the Python SDK
+## Generate speech over WebSocket
 
-<Steps>
+WebSocket is the default and the fastest way to generate speech. You open the connection once and reuse it for every request, so each request skips the HTTP and TLS setup. Audio comes back in chunks while it is still being generated, so playback can start before the whole clip is ready.
 
-<Step title="Install the SDK">
+Both examples below use the [Streaming Out API](/api-reference/websocket/overview) at `wss://wsgw.deepdub.ai/open` and save the audio to `output.wav`.
 
+### With the SDK
+
+<Tabs>
+<Tab title="Python">
 ```bash
 pip install deepdub
 ```
 
-</Step>
+```python
+import asyncio
 
-<Step title="Generate audio">
+from deepdub import DeepdubClient
+
+client = DeepdubClient(api_key="dd-00000000000000000000000065c9cbfe")
+
+async def main():
+    audio = bytearray()
+    async with client.async_connect() as conn:
+        async for chunk in conn.async_tts(
+            text="Welcome to Deepdub! This is your first generated audio.",
+            voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",  # Storyteller
+            model="dd-etts-4.0",
+            locale="en-US",
+            format="wav",
+            sample_rate=16000,
+        ):
+            audio.extend(chunk)  # play each chunk here for real-time playback
+
+    with open("output.wav", "wb") as f:
+        f.write(audio)
+    print(f"Saved {len(audio)} bytes")
+
+asyncio.run(main())
+```
+</Tab>
+<Tab title="JavaScript">
+```bash
+npm install @deepdub/node
+```
+
+```javascript
+const fs = require("fs");
+const { DeepdubClient } = require("@deepdub/node");
+
+async function main() {
+  const deepdub = new DeepdubClient("dd-00000000000000000000000065c9cbfe");
+  await deepdub.connect();
+
+  const chunks = [];
+  for await (const chunk of deepdub.asyncTts("Welcome to Deepdub! This is your first generated audio.", {
+    locale: "en-US",
+    voicePromptId: "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773", // Storyteller
+    model: "dd-etts-4.0",
+    format: "wav",
+  })) {
+    chunks.push(chunk); // play each chunk here for real-time playback
+  }
+
+  const audio = Buffer.concat(chunks);
+  fs.writeFileSync("output.wav", audio);
+  console.log(`Saved ${audio.length} bytes`);
+  deepdub.disconnect();
+}
+
+main();
+```
+</Tab>
+</Tabs>
+
+### Without the SDK
+
+Any WebSocket client works. Send one JSON request, then decode the base64 `data` of each message until `isFinished` is `true`.
+
+<Tabs>
+<Tab title="Python">
+```bash
+pip install "websockets>=14"
+```
+
+```python
+import asyncio
+import base64
+import json
+
+import websockets
+
+async def main():
+    headers = {"x-api-key": "dd-00000000000000000000000065c9cbfe"}
+    async with websockets.connect("wss://wsgw.deepdub.ai/open", additional_headers=headers) as ws:
+        await ws.send(json.dumps({
+            "action": "text-to-speech",
+            "model": "dd-etts-4.0",
+            "targetText": "Welcome to Deepdub! This is your first generated audio.",
+            "locale": "en-US",
+            "voicePromptId": "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",  # Storyteller
+            "format": "wav",
+            "sampleRate": 16000,
+        }))
+
+        audio = bytearray()
+        while True:
+            msg = json.loads(await ws.recv())
+            if msg.get("error"):
+                raise RuntimeError(msg)
+            if msg.get("data"):
+                audio += base64.b64decode(msg["data"])  # play here for real-time playback
+            if msg.get("isFinished"):
+                break
+
+    with open("output.wav", "wb") as f:
+        f.write(audio)
+    print(f"Saved {len(audio)} bytes")
+
+asyncio.run(main())
+```
+</Tab>
+<Tab title="JavaScript">
+```bash
+npm install ws
+```
+
+```javascript
+const fs = require("fs");
+const WebSocket = require("ws");
+
+const ws = new WebSocket("wss://wsgw.deepdub.ai/open", {
+  headers: { "x-api-key": "dd-00000000000000000000000065c9cbfe" },
+});
+const chunks = [];
+
+ws.on("open", () => {
+  ws.send(JSON.stringify({
+    action: "text-to-speech",
+    model: "dd-etts-4.0",
+    targetText: "Welcome to Deepdub! This is your first generated audio.",
+    locale: "en-US",
+    voicePromptId: "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773", // Storyteller
+    format: "wav",
+    sampleRate: 16000,
+  }));
+});
+
+ws.on("message", (raw) => {
+  const msg = JSON.parse(raw);
+  if (msg.error) throw new Error(msg.error);
+  if (msg.data) chunks.push(Buffer.from(msg.data, "base64")); // play here for real-time playback
+  if (msg.isFinished) {
+    const audio = Buffer.concat(chunks);
+    fs.writeFileSync("output.wav", audio);
+    console.log(`Saved ${audio.length} bytes`);
+    ws.close();
+  }
+});
+```
+</Tab>
+</Tabs>
+
+<Tip>
+  Keep the socket open and send the next request on it. A request on an open connection skips the handshake, which is what makes WebSocket the fastest option. If your text arrives token by token from an LLM, use [Streaming In and Streaming Out](/api-reference/websocket/streaming) instead.
+</Tip>
+
+## Advanced generation options
+
+Fine-tune your audio with accent blending and tuned parameters. These go in the same WebSocket request:
+
+```python
+async for chunk in conn.async_tts(
+    text="This demonstrates accent blending with tuned parameters.",
+    voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",  # Storyteller
+    model="dd-etts-4.0",
+    locale="en-US",
+    temperature=0.7,
+    tempo=1.1,
+    variance=0.6,
+    format="wav",
+    sample_rate=44100,
+    prompt_boost=True,
+    accent_base_locale="en-US",
+    accent_locale="fr-FR",
+    accent_ratio=0.3,
+):
+    audio.extend(chunk)
+```
+
+## Other ways to generate
+
+Use these when you need a single file and latency does not matter, or when WebSocket is not available in your environment.
+
+<AccordionGroup>
+
+<Accordion title="REST with cURL">
+One HTTP request per clip. The response body is the audio. REST supports `mp3`, `opus`, and `mulaw`.
+
+```bash
+curl -X POST https://restapi.deepdub.ai/api/v1/tts \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: dd-00000000000000000000000065c9cbfe" \
+  -d '{
+    "model": "dd-etts-4.0",
+    "targetText": "Welcome to Deepdub! This is your first generated audio.",
+    "locale": "en-US",
+    "voicePromptId": "50a537cf-1ec8-4714-b07e-c589ab76be4b"
+  }' \
+  --output output.mp3
+```
+</Accordion>
+
+<Accordion title="Python SDK, one call">
+`client.tts()` returns the whole clip as bytes in one call, without a connection to manage.
 
 ```python
 from deepdub import DeepdubClient
@@ -37,27 +239,11 @@ audio = client.tts(
 
 with open("output.mp3", "wb") as f:
     f.write(audio)
-
-print(f"Generated {len(audio)} bytes of audio")
 ```
+</Accordion>
 
-</Step>
-
-</Steps>
-
-## Generate speech with the JavaScript SDK
-
-<Steps>
-
-<Step title="Install the SDK">
-
-```bash
-npm install --save @deepdub/node
-```
-
-</Step>
-
-<Step title="Generate audio">
+<Accordion title="JavaScript SDK, one call">
+`generateToBuffer()` waits for the whole clip. It still runs over the WebSocket.
 
 ```javascript
 const { DeepdubClient } = require("@deepdub/node");
@@ -76,117 +262,22 @@ async function main() {
   );
 
   require("fs").writeFileSync("output.wav", buffer);
-  console.log(`Generated ${buffer.length} bytes of audio`);
+  deepdub.disconnect();
 }
 
 main();
 ```
+</Accordion>
 
-</Step>
-
-</Steps>
-
-## Generate speech with cURL
-
-```bash
-curl -X POST https://restapi.deepdub.ai/api/v1/tts \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: dd-00000000000000000000000065c9cbfe" \
-  -d '{
-    "model": "dd-etts-4.0",
-    "targetText": "Welcome to Deepdub! This is your first generated audio.",
-    "locale": "en-US",
-    "voicePromptId": "50a537cf-1ec8-4714-b07e-c589ab76be4b"
-  }' \
-  --output output.mp3
-```
-
-## Advanced generation options
-
-Fine-tune your audio with accent blending and tuned parameters:
-
-```python
-audio = client.tts(
-    text="This demonstrates accent blending with tuned parameters.",
-    voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",  # Storyteller
-    model="dd-etts-4.0",
-    locale="en-US",
-    temperature=0.7,
-    tempo=1.1,
-    variance=0.6,
-    sample_rate=44100,
-    format="mp3",
-    prompt_boost=True,
-    accent_base_locale="en-US",
-    accent_locale="fr-FR",
-    accent_ratio=0.3,
-)
-
-with open("advanced_output.mp3", "wb") as f:
-    f.write(audio)
-```
-
-## Real-time streaming
-
-For low-latency applications, stream audio chunks as they're generated:
-
-<Tabs>
-<Tab title="Python SDK">
-```python
-import asyncio
-from deepdub import DeepdubClient
-
-client = DeepdubClient(api_key="dd-00000000000000000000000065c9cbfe")
-
-async def stream():
-    audio_data = bytearray()
-    async with client.async_connect() as conn:
-        async for chunk in conn.async_tts(
-            text="Streaming audio in real time!",
-            voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
-            model="dd-etts-4.0",
-            locale="en-US",
-            format="wav",
-            sample_rate=16000,
-        ):
-            audio_data.extend(chunk)
-            print(f"Received chunk: {len(chunk)} bytes")
-
-    with open("streamed.wav", "wb") as f:
-        f.write(audio_data)
-    print(f"Total audio: {len(audio_data)} bytes")
-
-asyncio.run(stream())
-```
-</Tab>
-<Tab title="JavaScript SDK">
-```javascript
-const { DeepdubClient } = require("@deepdub/node");
-
-async function main() {
-  const deepdub = new DeepdubClient("dd-00000000000000000000000065c9cbfe");
-  await deepdub.connect();
-
-  const buffer = await deepdub.generateToBuffer("Streaming audio in real time!", {
-    locale: "en-US",
-    voicePromptId: "50a537cf-1ec8-4714-b07e-c589ab76be4b",
-    model: "dd-etts-4.0",
-    onChunk: (chunk) => {
-      console.log(`Received ${chunk.length} bytes`);
-    },
-  });
-
-  require("fs").writeFileSync("streamed.wav", buffer);
-}
-
-main();
-```
-</Tab>
-</Tabs>
+</AccordionGroup>
 
 ## Next steps
 
 <CardGroup cols={2}>
+
+<Card title="Streaming Out API" icon="plug" href="/api-reference/websocket/overview">
+  Every WebSocket request field, response message, and error.
+</Card>
 
 <Card title="Voice Presets" icon="headphones" href="/voice-presets">
   Browse curated voice presets from our library of thousands of voices.

@@ -8,9 +8,10 @@ Developer documentation for [Deepdub](https://deepdub.com) voice AI APIs. Built 
 
 | API | Protocol | Description |
 |-----|----------|-------------|
-| [REST TTS](/api-reference/tts/generate-and-stream-tts-audio) | HTTP POST | Stream generated audio as a chunked HTTP response |
-| [Streaming Out](/api-reference/websocket/overview) | WebSocket | Send one complete text, stream the audio back for low-latency playback |
+| [Streaming Out](/api-reference/websocket/overview) (default) | WebSocket | Send one complete text, stream the audio back. The fastest way to generate speech |
 | [Streaming In and Streaming Out](/api-reference/websocket/streaming) | WebSocket | Stream text in as an LLM produces it, and stream the audio back as it is generated |
+| [Speech-to-Text](/api-reference/stt/realtime) | WebSocket | Stream Hebrew or English audio in, receive words as they are recognized |
+| [REST TTS](/api-reference/tts/generate-and-stream-tts-audio) | HTTP POST | One request per clip, for one-off files |
 | [Gender Detection](/api-reference/gender-detection/classify-speaker-gender) | HTTP POST | Classify speaker gender from audio |
 | [Voice Management](/api-reference/voice/get-voice-prompts) | HTTP REST | Upload, list, update, and delete voice prompts |
 
@@ -21,7 +22,7 @@ Every API above runs in two regions. The EU host is the US host with `.eu` inser
 | API | US (default) | EU |
 |-----|--------------|-----|
 | REST (TTS, voice, gender detection, issues, usage) | `https://restapi.deepdub.ai/api/v1` | `https://restapi.eu.deepdub.ai/api/v1` |
-| Streaming Out | `wss://wsapi.deepdub.ai/open` | `wss://wsapi.eu.deepdub.ai/open` |
+| Streaming Out | `wss://wsgw.deepdub.ai/open` | `wss://wsgw.eu.deepdub.ai/open` |
 | Streaming In and Streaming Out | `wss://wss.deepdub.ai/ws` | `wss://wss.eu.deepdub.ai/ws` |
 | Live (broadcast) | `https://restapi.deepdub.ai/live` | `https://restapi.eu.deepdub.ai/live` |
 

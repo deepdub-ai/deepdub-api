@@ -9,8 +9,10 @@ playground: "none"
 
 You send one complete text, and the audio **streams out** to you as it is generated — delivered incrementally as base64-encoded chunks, so playback can begin before the full generation finishes.
 
+This is the default text-to-speech API and the fastest one. Open the connection once and keep sending requests on it: each request skips the HTTP and TLS setup, and you can run several generations on one connection at the same time. Jump to the [code examples](#code-examples) for a client with the SDK and one without it.
+
 <Info>
-  This endpoint takes the same generation parameters as the [REST TTS endpoint](/api-reference/tts/generate-and-stream-tts-audio), but delivers audio as a stream of chunks rather than a single response.
+  This endpoint takes the same generation parameters as the [REST endpoint](/api-reference/tts/generate-and-stream-tts-audio), which is the second choice for one-off files. It supports more formats than REST, including `wav` and raw `s16le`.
 </Info>
 
 <Note>
@@ -23,8 +25,8 @@ Connect to the `/open` endpoint with your API key:
 
 | Region | URL |
 |--------|-----|
-| US | `wss://wsapi.deepdub.ai/open` |
-| EU | `wss://wsapi.eu.deepdub.ai/open` |
+| US | `wss://wsgw.deepdub.ai/open` |
+| EU | `wss://wsgw.eu.deepdub.ai/open` |
 
 Authentication is handled during the WebSocket handshake via the `x-api-key` header or query parameter.
 
@@ -299,15 +301,18 @@ Valid values are `8000`, `16000`, `22050`, `24000`, `32000`, `36000`, `44100`, a
 | **Text streamed in** | No | No — use [Streaming In and Streaming Out](/api-reference/websocket/streaming) |
 | **Default format** | `mp3` | `wav` |
 | **Default mulaw sample rate** | 8000 Hz | 8000 Hz |
-| **Best for** | Simple integrations, file generation | Real-time playback, low-latency applications |
+| **Best for** | One-off files where latency does not matter | Default: real-time playback, voice agents, lowest latency |
 
 ## Code examples
 
-### Python
+### With the SDK
 
+<Tabs>
+<Tab title="Python">
 ```python
 import asyncio
-from deepdub import DeepdubClient
+
+from deepdub import DeepdubClient  # pip install deepdub
 
 client = DeepdubClient(api_key="dd-00000000000000000000000065c9cbfe")
 
@@ -331,24 +336,22 @@ async def streaming_tts():
 
 asyncio.run(streaming_tts())
 ```
-
-### JavaScript
-
+</Tab>
+<Tab title="JavaScript">
 ```javascript
-const { DeepdubClient } = require("@deepdub/node");
 const fs = require("fs");
+const { DeepdubClient } = require("@deepdub/node"); // npm install @deepdub/node
 
 async function streamingTts() {
   const deepdub = new DeepdubClient("dd-00000000000000000000000065c9cbfe");
   await deepdub.connect();
 
   const chunks = [];
-  for await (const chunk of deepdub.streamTts("Hello, this is streamed text input.", {
+  for await (const chunk of deepdub.asyncTts("Hello, this is streamed text input.", {
     locale: "en-US",
     voicePromptId: "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
     model: "dd-etts-4.0",
     format: "wav",
-    sampleRate: 16000,
   })) {
     chunks.push(chunk);
     console.log(`Received chunk: ${chunk.length} bytes`);
@@ -363,3 +366,89 @@ async function streamingTts() {
 
 streamingTts();
 ```
+</Tab>
+</Tabs>
+
+### Without the SDK
+
+Any WebSocket client works. Send the [request](#request-format) as JSON, then decode the base64 `data` of each message until `isFinished` is `true`. The first message is an acknowledgement with empty `data`.
+
+<Tabs>
+<Tab title="Python">
+```python
+import asyncio
+import base64
+import json
+
+import websockets  # pip install "websockets>=14"
+
+async def streaming_tts():
+    headers = {"x-api-key": "dd-00000000000000000000000065c9cbfe"}
+    async with websockets.connect("wss://wsgw.deepdub.ai/open", additional_headers=headers) as ws:
+        await ws.send(json.dumps({
+            "action": "text-to-speech",
+            "model": "dd-etts-4.0",
+            "targetText": "Hello, this is streamed text input.",
+            "locale": "en-US",
+            "voicePromptId": "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            "format": "wav",
+            "sampleRate": 16000,
+        }))
+
+        audio_data = bytearray()
+        while True:
+            msg = json.loads(await ws.recv())
+            if msg.get("error"):
+                raise RuntimeError(msg)
+            if msg.get("data"):
+                audio_data += base64.b64decode(msg["data"])
+                print(f"Received chunk {msg.get('index')}")
+            if msg.get("isFinished"):
+                break
+
+    with open("output.wav", "wb") as f:
+        f.write(audio_data)
+    print(f"Total audio: {len(audio_data)} bytes")
+
+asyncio.run(streaming_tts())
+```
+</Tab>
+<Tab title="JavaScript">
+```javascript
+const fs = require("fs");
+const WebSocket = require("ws"); // npm install ws
+
+const ws = new WebSocket("wss://wsgw.deepdub.ai/open", {
+  headers: { "x-api-key": "dd-00000000000000000000000065c9cbfe" },
+});
+const chunks = [];
+
+ws.on("open", () => {
+  ws.send(JSON.stringify({
+    action: "text-to-speech",
+    model: "dd-etts-4.0",
+    targetText: "Hello, this is streamed text input.",
+    locale: "en-US",
+    voicePromptId: "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+    format: "wav",
+    sampleRate: 16000,
+  }));
+});
+
+ws.on("message", (raw) => {
+  const msg = JSON.parse(raw);
+  if (msg.error) throw new Error(msg.error);
+  if (msg.data) {
+    chunks.push(Buffer.from(msg.data, "base64"));
+    console.log(`Received chunk ${msg.index}`);
+  }
+  if (msg.isFinished) {
+    const audio = Buffer.concat(chunks);
+    fs.writeFileSync("output.wav", audio);
+    console.log(`Total audio: ${audio.length} bytes`);
+    ws.close();
+  }
+});
+```
+</Tab>
+</Tabs>

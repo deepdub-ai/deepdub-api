@@ -2,6 +2,10 @@
 openapi: post /tts
 ---
 
+<Tip>
+  WebSocket is the default and the fastest way to generate speech: the connection stays open between requests and audio streams back in chunks. Use the [Streaming Out API](/api-reference/websocket/overview) unless you only need a one-off file.
+</Tip>
+
 ## Regions
 
 The REST API runs in two regions. Use the host for the region your account is provisioned in — the playground above lets you switch between them.

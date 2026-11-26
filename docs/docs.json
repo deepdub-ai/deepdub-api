@@ -49,6 +49,8 @@
           {
             "group": "Text-to-Speech",
             "pages": [
+              "api-reference/websocket/overview",
+              "api-reference/websocket/streaming",
               "api-reference/tts/generate-and-stream-tts-audio"
             ]
           },
@@ -56,13 +58,6 @@
             "group": "Speech-to-Text",
             "pages": [
               "api-reference/stt/realtime"
-            ]
-          },
-          {
-            "group": "WebSocket",
-            "pages": [
-              "api-reference/websocket/overview",
-              "api-reference/websocket/streaming"
             ]
           },
           {

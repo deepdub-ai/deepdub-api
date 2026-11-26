@@ -14,7 +14,7 @@ Text **streams in** and audio **streams out**, over one persistent session. This
 </Info>
 
 <Note>
-  This is a distinct endpoint (`/ws`) from the [Streaming Out API](/api-reference/websocket/overview) (`/open`). If your text is already complete when you call, that endpoint is simpler — use this one only when text has to stream in.
+  This is a distinct endpoint (`/ws`) from the [Streaming Out API](/api-reference/websocket/overview) (`/open`). If your text is already complete when you call, that endpoint is simpler — use this one only when text has to stream in. Jump to the [code examples](#code-examples) for a client with the SDK and one without it.
 </Note>
 
 ## Connection
@@ -419,7 +419,50 @@ Worker-level errors are reported per generation and are shaped differently — n
 
 A generation that fails this way sends no further chunks. Other generations in the turn are unaffected.
 
-## Code example
+## Code examples
+
+### With the SDK
+
+The Python SDK sends `stream-config` for you when the connection opens.
+
+```python
+import asyncio
+
+from deepdub import DeepdubClient  # pip install deepdub
+
+client = DeepdubClient(api_key="dd-00000000000000000000000065c9cbfe")
+
+TOKENS = ["Hello, ", "this ", "is ", "a ", "streaming ", "test."]
+
+
+async def main():
+    async with client.async_stream_connect(
+        model="dd-etts-4.0",
+        locale="en-US",
+        voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+        format="s16le",
+        sample_rate=16000,
+    ) as conn:
+        for token in TOKENS:
+            await conn.async_stream_text(token)
+        await conn.async_stream_end()
+
+        pcm = bytearray()
+        while True:
+            audio = await conn.async_stream_recv_audio()
+            if audio is None:
+                break  # whole turn is done
+            pcm.extend(audio)
+
+    with open("output.pcm", "wb") as f:
+        f.write(pcm)
+    print(f"Received {len(pcm)} bytes of audio")
+
+
+asyncio.run(main())
+```
+
+### Without the SDK
 
 The following raw Python client connects, configures a session, streams text token-by-token, and collects audio chunks until the turn is final.
 

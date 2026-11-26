@@ -11,7 +11,7 @@ Deepdub provides voice AI APIs in both directions. Text-to-Speech turns text int
 
 <CardGroup cols={2}>
 
-<Card title="Text-to-Speech" icon="waveform-lines" href="/api-reference/tts/generate-and-stream-tts-audio">
+<Card title="Text-to-Speech" icon="waveform-lines" href="/api-reference/websocket/overview">
   Generate speech from text using state-of-the-art models with fine-grained control over tempo, variance, and duration.
 </Card>
 
@@ -28,7 +28,7 @@ Deepdub provides voice AI APIs in both directions. Text-to-Speech turns text int
 </Card>
 
 <Card title="Real-time Streaming" icon="bolt">
-  Stream audio out over HTTP or WebSocket, and stream audio in for live transcription, for low-latency applications.
+  WebSocket is the default and the fastest path: one open connection, audio back in chunks while it is generated, and audio in for live transcription.
 </Card>
 
 <Card title="Hebrew and English" icon="language">
@@ -47,43 +47,74 @@ dd-00000000000000000000000065c9cbfe
 
 To try speech-to-text without code, open [Real-time speech-to-text](/api-reference/stt/realtime), press **Record**, and speak.
 
+Text-to-speech runs over a WebSocket by default, because that is the fastest way: the connection stays open and audio streams back while it is generated. The first two tabs do the same thing, with the SDK and without it.
+
 <Tabs>
-<Tab title="Text-to-Speech (Python)">
+<Tab title="Text-to-Speech with SDK">
 ```python
-from deepdub import DeepdubClient
+import asyncio
+
+from deepdub import DeepdubClient  # pip install deepdub
 
 client = DeepdubClient(api_key="dd-00000000000000000000000065c9cbfe")
 
-audio = client.tts(
-    text="Welcome to Deepdub!",
-    voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
-    model="dd-etts-4.0",
-    locale="en-US",
-)
+async def main():
+    audio = bytearray()
+    async with client.async_connect() as conn:
+        async for chunk in conn.async_tts(
+            text="Welcome to Deepdub!",
+            voice_prompt_id="bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            model="dd-etts-4.0",
+            locale="en-US",
+            format="wav",
+            sample_rate=16000,
+        ):
+            audio.extend(chunk)
 
-with open("output.mp3", "wb") as f:
-    f.write(audio)
+    with open("output.wav", "wb") as f:
+        f.write(audio)
+
+asyncio.run(main())
 ```
 </Tab>
-<Tab title="Text-to-Speech (JavaScript)">
-```javascript
-const { DeepdubClient } = require("@deepdub/node");
+<Tab title="Text-to-Speech without SDK">
+```python
+import asyncio
+import base64
+import json
 
-async function main() {
-  const deepdub = new DeepdubClient("dd-00000000000000000000000065c9cbfe");
-  await deepdub.connect();
+import websockets  # pip install "websockets>=14"
 
-  await deepdub.generateToFile("./output.wav", "Welcome to Deepdub!", {
-    locale: "en-US",
-    voicePromptId: "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
-    model: "dd-etts-4.0",
-  });
-}
+async def main():
+    headers = {"x-api-key": "dd-00000000000000000000000065c9cbfe"}
+    async with websockets.connect("wss://wsgw.deepdub.ai/open", additional_headers=headers) as ws:
+        await ws.send(json.dumps({
+            "action": "text-to-speech",
+            "model": "dd-etts-4.0",
+            "targetText": "Welcome to Deepdub!",
+            "locale": "en-US",
+            "voicePromptId": "bd1b00bb-be1c-4679-8eaa-0fcbfd4ff773",
+            "format": "wav",
+            "sampleRate": 16000,
+        }))
 
-main();
+        audio = bytearray()
+        while True:
+            msg = json.loads(await ws.recv())
+            if msg.get("error"):
+                raise RuntimeError(msg)
+            if msg.get("data"):
+                audio += base64.b64decode(msg["data"])
+            if msg.get("isFinished"):
+                break
+
+    with open("output.wav", "wb") as f:
+        f.write(audio)
+
+asyncio.run(main())
 ```
 </Tab>
-<Tab title="Speech-to-Text (Python)">
+<Tab title="Speech-to-Text">
 ```python
 import asyncio
 import json
@@ -127,20 +158,28 @@ asyncio.run(main())
 
 | API | Endpoint | Use case |
 |--------|----------|----------|
-| **Text-to-Speech REST** | `https://restapi.deepdub.ai/api/v1` | Streaming audio generation, voice management |
-| **Text-to-Speech WebSocket** | `wss://wsapi.deepdub.ai/open` | Real-time streaming with chunked audio delivery |
+| **Text-to-Speech WebSocket** (default, fastest) | `wss://wsgw.deepdub.ai/open` | Real-time streaming with chunked audio delivery |
 | **Speech-to-Text WebSocket** | `wss://wsgw.deepdub.ai/transcribe-websocket` | Live transcription, word by word |
+| Text-to-Speech REST | `https://restapi.deepdub.ai/api/v1` | One-off files, voice management |
 
 ## Quick links
 
 <CardGroup cols={2}>
 
 <Card title="Quickstart" icon="rocket" href="/quickstart">
-  Get up and running with your first TTS generation in minutes.
+  Generate your first audio over WebSocket, with or without the SDK.
 </Card>
 
-<Card title="Voice Presets" icon="headphones" href="/voice-presets">
-  Browse ready-to-use voice presets across 6 languages.
+<Card title="Streaming Out API" icon="plug" href="/api-reference/websocket/overview">
+  The default text-to-speech API. Send one complete text and stream the audio back over a WebSocket.
+</Card>
+
+<Card title="Streaming In and Streaming Out API" icon="arrows-left-right" href="/api-reference/websocket/streaming">
+  Stream text in as an LLM produces it and stream the audio back.
+</Card>
+
+<Card title="Speech-to-Text" icon="closed-captioning" href="/api-reference/stt/realtime">
+  Stream Hebrew or English audio and receive word tokens as they are recognized. Includes a Try it box that records from your microphone.
 </Card>
 
 <Card title="Python SDK" icon="python" href="/sdk">
@@ -151,20 +190,12 @@ asyncio.run(main())
   Install the Node.js SDK with real-time streaming support.
 </Card>
 
+<Card title="Voice Presets" icon="headphones" href="/voice-presets">
+  Browse ready-to-use voice presets across 6 languages.
+</Card>
+
 <Card title="API Reference" icon="code" href="/api-reference/overview">
-  Every Text-to-Speech and Speech-to-Text endpoint, each with a Try it.
-</Card>
-
-<Card title="Streaming Out API" icon="plug" href="/api-reference/websocket/overview">
-  Send one complete text and stream the audio back over a WebSocket.
-</Card>
-
-<Card title="Streaming In and Streaming Out API" icon="arrows-left-right" href="/api-reference/websocket/streaming">
-  Stream text in as an LLM produces it and stream the audio back.
-</Card>
-
-<Card title="Speech-to-Text" icon="closed-captioning" href="/api-reference/stt/realtime">
-  Stream Hebrew or English audio and receive word tokens as they are recognized. Includes a Try it box that records from your microphone.
+  Every Text-to-Speech and Speech-to-Text endpoint, including REST.
 </Card>
 
 </CardGroup>

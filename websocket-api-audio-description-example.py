@@ -73,7 +73,7 @@ def generate_segments_from_text(xml_content):
 
 async def create_audio_description_from_file(xml_content):        
     # Define the WebSocket server URL and the API key
-    websocket_url = "wss://wsapi.deepdub.ai/open"
+    websocket_url = "wss://wsgw.deepdub.ai/open"
     api_key = "Your API Key Here"
 
     # Define custom headers
