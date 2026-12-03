@@ -73,7 +73,7 @@ export const SttTry = () => {
 
     await opened
     const start = {
-      model: "stt-egf",
+      model: "chorus",
       audio_format: "pcm_s16le",
       sample_rate: 16000,
       num_channels: 1,

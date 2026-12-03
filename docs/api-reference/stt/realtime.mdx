@@ -22,8 +22,9 @@ One WebSocket is one audio stream, one conversation. Open a new socket for each 
 | | |
 |---|---|
 | URL | `wss://wsgw.deepdub.ai/transcribe-websocket` |
+| EU URL | `wss://wsgw.eu.deepdub.ai/transcribe-websocket`, to process audio in the EU |
 | Auth | `Authorization: Bearer YOUR_API_KEY` on the handshake. A browser sends the same key as `?x-api-key=YOUR_API_KEY` on that URL. |
-| Model | `stt-egf` |
+| Model | `chorus` |
 
 Keys use the same `dd-...` format as the rest of the API. See [Authentication](/authentication) for how to get one. The Try it box is filled with the public free trial key. Keep your own key in a secrets manager or in `DEEPDUB_API_KEY`.
 
@@ -33,7 +34,7 @@ The first frame is a text frame of JSON. Send it before any audio.
 
 ```json
 {
-  "model": "stt-egf",
+  "model": "chorus",
   "audio_format": "pcm_s16le",
   "sample_rate": 16000,
   "num_channels": 1,
@@ -46,7 +47,7 @@ The first frame is a text frame of JSON. Send it before any audio.
 ```
 
 <ParamField body="model" type="string" required>
-  Speech-to-text model. Use `stt-egf`.
+  Speech-to-text model. Use `chorus`. It writes numbers as words, such as "five five five". The US endpoint also accepts the earlier `stt-egf`, which writes digits. The EU endpoint serves only `chorus`.
 </ParamField>
 
 <ParamField body="audio_format" type="string" required>
@@ -226,7 +227,7 @@ async def transcribe(path: str, lang: str = "he") -> str:
     headers = {"Authorization": f"Bearer {os.environ['DEEPDUB_API_KEY']}"}
     async with websockets.connect(URL, additional_headers=headers, max_size=None) as ws:
         await ws.send(json.dumps({
-            "model": "stt-egf",
+            "model": "chorus",
             "audio_format": "pcm_s16le",
             "sample_rate": sample_rate,
             "num_channels": 1,

@@ -130,7 +130,7 @@ async def main():
     url = "wss://wsgw.deepdub.ai/transcribe-websocket"
     async with websockets.connect(url, additional_headers=headers) as ws:
         await ws.send(json.dumps({
-            "model": "stt-egf",
+            "model": "chorus",
             "audio_format": "pcm_s16le",
             "sample_rate": 16000,
             "num_channels": 1,

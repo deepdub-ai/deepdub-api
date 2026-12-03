@@ -13,6 +13,14 @@
       "security": [
         { "$ref": "#/components/securitySchemes/bearerAuth" }
       ]
+    },
+    "production-eu": {
+      "host": "wsgw.eu.deepdub.ai",
+      "protocol": "wss",
+      "description": "Real-time speech-to-text, processed in the EU",
+      "security": [
+        { "$ref": "#/components/securitySchemes/bearerAuth" }
+      ]
     }
   },
   "channels": {
@@ -21,7 +29,8 @@
       "title": "Transcribe",
       "description": "One WebSocket is one audio stream. The first frame is the start message. Audio follows as binary frames.",
       "servers": [
-        { "$ref": "#/servers/production" }
+        { "$ref": "#/servers/production" },
+        { "$ref": "#/servers/production-eu" }
       ],
       "messages": {
         "start": {
@@ -76,8 +85,8 @@
           "properties": {
             "model": {
               "type": "string",
-              "description": "Speech-to-text model.",
-              "enum": ["stt-egf"]
+              "description": "Speech-to-text model. Use chorus. The US server also accepts the earlier stt-egf; the EU server serves only chorus.",
+              "enum": ["chorus", "stt-egf"]
             },
             "audio_format": {
               "type": "string",
@@ -143,7 +152,7 @@
           {
             "name": "start",
             "payload": {
-              "model": "stt-egf",
+              "model": "chorus",
               "audio_format": "pcm_s16le",
               "sample_rate": 16000,
               "num_channels": 1,

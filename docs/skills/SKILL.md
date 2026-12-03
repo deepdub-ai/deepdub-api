@@ -14,6 +14,7 @@ Every API runs in two regions. The EU host is the US host with `.eu` inserted be
 | REST | `https://restapi.deepdub.ai/api/v1` | `https://restapi.eu.deepdub.ai/api/v1` |
 | Generate Audio Streamed | `wss://wsgw.deepdub.ai/open` | `wss://wsgw.eu.deepdub.ai/open` |
 | LLM Integration / Voice Agents | `wss://wss.deepdub.ai/ws` | `wss://wss.eu.deepdub.ai/ws` |
+| Real-time speech-to-text | `wss://wsgw.deepdub.ai/transcribe-websocket` | `wss://wsgw.eu.deepdub.ai/transcribe-websocket` |
 
 An API key is bound to one region.
 
@@ -269,7 +270,7 @@ asyncio.run(main())
 
 ## Real-time speech-to-text
 
-One WebSocket, one audio stream. Connect to `wss://wsgw.deepdub.ai/transcribe-websocket` with `Authorization: Bearer <key>`. Model is `stt-egf`. Languages are Hebrew (`he`) and English (`en`).
+One WebSocket, one audio stream. Connect to `wss://wsgw.deepdub.ai/transcribe-websocket` with `Authorization: Bearer <key>`. Model is `chorus`, which writes numbers as words. The US host also accepts the earlier `stt-egf`, which writes digits; the EU host serves only `chorus`. Languages are Hebrew (`he`) and English (`en`).
 
 First frame is JSON: `model`, `audio_format` (`pcm_s16le` at 16 kHz mono is the low-latency choice), `sample_rate`, `num_channels`, optional `language_hints`. Then binary audio frames of about 100 ms at real-time pace. End with an empty text frame `""`.
 
