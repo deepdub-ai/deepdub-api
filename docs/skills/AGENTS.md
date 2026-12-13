@@ -147,7 +147,7 @@ Errors: `{ "error": "...", "errorType": "InvalidInput" | "RateLimit" | "MaxExcee
 
 ### Real-time speech-to-text
 
-One WebSocket, one audio stream. Connect to `wss://wsgw.deepdub.ai/transcribe-websocket` with `Authorization: Bearer <key>`. Model is `chorus`, which writes numbers as words. The US host also accepts the earlier `stt-egf`, which writes digits; the EU host serves only `chorus`. Languages are Hebrew (`he`) and English (`en`).
+One WebSocket, one audio stream. Connect to `wss://wsgw.deepdub.ai/transcribe-websocket` with `Authorization: Bearer <key>`. Model is `chorus`, which writes numbers as words. The US host also accepts the earlier `stt-egf`, which writes digits; the EU host serves only `chorus`. Languages are Hebrew (`he`), English (`en`), French (`fr`), Spanish (`es`), Russian (`ru`), Portuguese (`pt`), Arabic (`ar`), German (`de`), Italian (`it`), Indonesian (`id`), Korean (`ko`), Japanese (`ja`), Turkish (`tr`), Malay (`ms`), Swedish (`sv`), Danish (`da`), Finnish (`fi`), Polish (`pl`), Czech (`cs`), Greek (`el`), Hungarian (`hu`), and Romanian (`ro`); `stt-egf` handles only `he` and `en` and returns no error for other languages. One code in `language_hints` locks that language; omit it to detect the language per utterance.
 
 First frame is JSON (`model`, `audio_format`, `sample_rate`, `num_channels`, optional `language_hints`), then binary audio in ~100 ms chunks at real-time pace, then an empty text frame `""` to end. Tokens come back with `text` and `is_final`. Concatenate `text` exactly; keep finals and replace provisional tokens from the latest message. `translation` and `enable_speaker_diarization` are rejected. 503 `no_capacity` closes with code 1013. Full page: https://docs.deepdub.ai/api-reference/stt/realtime
 

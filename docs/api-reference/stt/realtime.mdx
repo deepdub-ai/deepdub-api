@@ -1,6 +1,6 @@
 ---
 title: Real-time speech-to-text
-description: "Stream Hebrew or English audio over one WebSocket and receive word tokens as they are recognized"
+description: "Stream audio in 22 languages over one WebSocket and receive word tokens as they are recognized"
 asyncapi: "asyncapi.json transcribe"
 playground: "none"
 ---
@@ -13,7 +13,7 @@ You stream audio in and receive word tokens back as they are recognized. Each wo
 
 <SttTry />
 
-The box uses the public free trial key. Press Record and speak Hebrew or English. The browser streams your microphone to the socket and words appear while you talk. You can also choose an audio file.
+The box uses the public free trial key. Press Record and speak any [supported language](#languages). The browser streams your microphone to the socket and words appear while you talk. You can also choose an audio file.
 
 One WebSocket is one audio stream, one conversation. Open a new socket for each new stream.
 
@@ -25,6 +25,26 @@ One WebSocket is one audio stream, one conversation. Open a new socket for each 
 | EU URL | `wss://wsgw.eu.deepdub.ai/transcribe-websocket`, to process audio in the EU |
 | Auth | `Authorization: Bearer YOUR_API_KEY` on the handshake. A browser sends the same key as `?x-api-key=YOUR_API_KEY` on that URL. |
 | Model | `chorus` |
+
+## Languages
+
+`chorus` transcribes 22 languages. Pass a code in `language_hints` to lock one, or leave it out to detect the language per utterance.
+
+| Language | Code | Language | Code |
+|---|---|---|---|
+| Arabic | `ar` | Italian | `it` |
+| Czech | `cs` | Japanese | `ja` |
+| Danish | `da` | Korean | `ko` |
+| English | `en` | Malay | `ms` |
+| Finnish | `fi` | Polish | `pl` |
+| French | `fr` | Portuguese | `pt` |
+| German | `de` | Romanian | `ro` |
+| Greek | `el` | Russian | `ru` |
+| Hebrew | `he` | Spanish | `es` |
+| Hungarian | `hu` | Swedish | `sv` |
+| Indonesian | `id` | Turkish | `tr` |
+
+The earlier `stt-egf` model transcribes Hebrew and English only. It returns no error for other languages, so use `chorus` for them.
 
 Keys use the same `dd-...` format as the rest of the API. See [Authentication](/authentication) for how to get one. The Try it box is filled with the public free trial key. Keep your own key in a secrets manager or in `DEEPDUB_API_KEY`.
 
@@ -47,7 +67,7 @@ The first frame is a text frame of JSON. Send it before any audio.
 ```
 
 <ParamField body="model" type="string" required>
-  Speech-to-text model. Use `chorus`. It writes numbers as words, such as "five five five". The US endpoint also accepts the earlier `stt-egf`, which writes digits. The EU endpoint serves only `chorus`.
+  Speech-to-text model. Use `chorus`. It writes numbers as words, such as "five five five". The US endpoint also accepts the earlier `stt-egf`, which writes digits and supports only Hebrew and English. The EU endpoint serves only `chorus`.
 </ParamField>
 
 <ParamField body="audio_format" type="string" required>
@@ -63,7 +83,7 @@ The first frame is a text frame of JSON. Send it before any audio.
 </ParamField>
 
 <ParamField body="language_hints" type="string[]">
-  `["he"]` or `["en"]` locks that language. Both, or omitting the field, turns on automatic detection per utterance. Hebrew and English can switch within one session in automatic mode.
+  One [language code](#languages), such as `["he"]` or `["fr"]`, locks that language. Several codes, or omitting the field, turns on automatic detection per utterance, and the language can switch within one session. Lock a language only when you know it: if the speech is in another language, the transcript can come out translated into the locked one.
 </ParamField>
 
 <ParamField body="language_hints_strict" type="boolean">
@@ -173,7 +193,7 @@ Each server message is JSON:
 </ResponseField>
 
 <ResponseField name="tokens.language" type="string">
-  Language of this token, `he` or `en`.
+  Language of this token, as a [language code](#languages) such as `he` or `en`.
 </ResponseField>
 
 <ResponseField name="final_audio_proc_ms" type="integer">

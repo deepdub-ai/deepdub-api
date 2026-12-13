@@ -103,8 +103,8 @@
             },
             "language_hints": {
               "type": "array",
-              "description": "[\"he\"] or [\"en\"] locks that language. Both, or omitting the field, detects the language per utterance.",
-              "items": { "type": "string", "enum": ["he", "en"] }
+              "description": "One language code locks that language. Several codes, or omitting the field, detects the language per utterance. The chorus model supports all 22 codes; stt-egf supports only he and en.",
+              "items": { "type": "string", "enum": ["ar", "cs", "da", "de", "el", "en", "es", "fi", "fr", "he", "hu", "id", "it", "ja", "ko", "ms", "pl", "pt", "ro", "ru", "sv", "tr"] }
             },
             "language_hints_strict": {
               "type": "boolean",
@@ -182,7 +182,7 @@
                   "end_ms": { "type": "integer" },
                   "confidence": { "type": "number" },
                   "is_final": { "type": "boolean", "description": "Final tokens never change. Provisional tokens are replaced by a later message." },
-                  "language": { "type": "string", "enum": ["he", "en"] }
+                  "language": { "type": "string", "enum": ["ar", "cs", "da", "de", "el", "en", "es", "fi", "fr", "he", "hu", "id", "it", "ja", "ko", "ms", "pl", "pt", "ro", "ru", "sv", "tr"] }
                 }
               }
             },

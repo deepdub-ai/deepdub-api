@@ -10,7 +10,7 @@ Developer documentation for [Deepdub](https://deepdub.com) voice AI APIs. Built 
 |-----|----------|-------------|
 | [Generate Audio Streamed](/api-reference/websocket/overview) (default) | WebSocket | Send one complete text, stream the audio back. The fastest way to generate speech |
 | [LLM Integration / Voice Agents](/api-reference/websocket/streaming) | WebSocket | Stream text in as an LLM produces it, and stream the audio back as it is generated |
-| [Speech-to-Text](/api-reference/stt/realtime) | WebSocket | Stream Hebrew or English audio in, receive words as they are recognized |
+| [Speech-to-Text](/api-reference/stt/realtime) | WebSocket | Stream audio in 22 languages, receive words as they are recognized |
 | [REST Endpoint for Testing](/api-reference/tts/generate-and-stream-tts-audio) | HTTP POST | One request per clip, for testing and one-off files |
 | [Gender Detection](/api-reference/gender-detection/classify-speaker-gender) | HTTP POST | Classify speaker gender from audio |
 | [Voice Management](/api-reference/voice/get-voice-prompts) | HTTP REST | Upload, list, update, and delete voice prompts |

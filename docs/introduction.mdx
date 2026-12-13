@@ -5,7 +5,7 @@ description: "Generate expressive speech and transcribe live audio with Deepdub'
 
 ## Welcome to Deepdub
 
-Deepdub provides voice AI APIs in both directions. Text-to-Speech turns text into natural, expressive speech with voice cloning, accent control, and real-time streaming. Speech-to-Text transcribes live Hebrew and English audio word by word as it is spoken. Use them together for voice agents and call centers, or on their own for voiceover, localization, and transcription.
+Deepdub provides voice AI APIs in both directions. Text-to-Speech turns text into natural, expressive speech with voice cloning, accent control, and real-time streaming. Speech-to-Text transcribes live audio in 22 languages, including Hebrew, English, Arabic, French, and Spanish, word by word as it is spoken. Use them together for voice agents and call centers, or on their own for voiceover, localization, and transcription.
 
 ### Key capabilities
 
@@ -16,7 +16,7 @@ Deepdub provides voice AI APIs in both directions. Text-to-Speech turns text int
 </Card>
 
 <Card title="Speech-to-Text" icon="closed-captioning" href="/api-reference/stt/realtime">
-  Stream Hebrew or English audio and receive each word as it is recognized, first as provisional and then as final.
+  Stream audio in 22 languages and receive each word as it is recognized, first as provisional and then as final.
 </Card>
 
 <Card title="Voice Cloning" icon="microphone">
@@ -31,8 +31,8 @@ Deepdub provides voice AI APIs in both directions. Text-to-Speech turns text int
   WebSocket is the default and the fastest path: one open connection, audio back in chunks while it is generated, and audio in for live transcription.
 </Card>
 
-<Card title="Hebrew and English" icon="language">
-  Speech-to-Text locks to one language or detects Hebrew and English per utterance, including switches inside one session.
+<Card title="22 languages" icon="language" href="/api-reference/stt/realtime#languages">
+  Speech-to-Text locks to one language or detects the language per utterance, including switches inside one session.
 </Card>
 
 </CardGroup>
@@ -179,7 +179,7 @@ asyncio.run(main())
 </Card>
 
 <Card title="Speech-to-Text" icon="closed-captioning" href="/api-reference/stt/realtime">
-  Stream Hebrew or English audio and receive word tokens as they are recognized. Includes a Try it box that records from your microphone.
+  Stream audio in 22 languages and receive word tokens as they are recognized. Includes a Try it box that records from your microphone.
 </Card>
 
 <Card title="Python SDK" icon="python" href="/sdk">

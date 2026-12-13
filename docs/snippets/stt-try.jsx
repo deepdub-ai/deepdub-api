@@ -1,5 +1,29 @@
 export const SttTry = () => {
   const trialKey = "dd-00000000000000000000000065c9cbfe"
+  const languages = [
+    ["en", "English"],
+    ["he", "Hebrew"],
+    ["ar", "Arabic"],
+    ["cs", "Czech"],
+    ["da", "Danish"],
+    ["fi", "Finnish"],
+    ["fr", "French"],
+    ["de", "German"],
+    ["el", "Greek"],
+    ["hu", "Hungarian"],
+    ["id", "Indonesian"],
+    ["it", "Italian"],
+    ["ja", "Japanese"],
+    ["ko", "Korean"],
+    ["ms", "Malay"],
+    ["pl", "Polish"],
+    ["pt", "Portuguese"],
+    ["ro", "Romanian"],
+    ["ru", "Russian"],
+    ["es", "Spanish"],
+    ["sv", "Swedish"],
+    ["tr", "Turkish"],
+  ]
   const [apiKey, setApiKey] = useState(trialKey)
   const [lang, setLang] = useState("auto")
   const [status, setStatus] = useState("Press Record and speak, or choose a file.")
@@ -78,7 +102,7 @@ export const SttTry = () => {
       sample_rate: 16000,
       num_channels: 1,
     }
-    if (lang === "he" || lang === "en") start.language_hints = [lang]
+    if (lang !== "auto") start.language_hints = [lang]
     ws.send(JSON.stringify(start))
 
     return {
@@ -264,8 +288,11 @@ export const SttTry = () => {
           className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
         >
           <option value="auto">Auto-detect</option>
-          <option value="en">English</option>
-          <option value="he">Hebrew</option>
+          {languages.map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
         </select>
         <button
           type="button"
