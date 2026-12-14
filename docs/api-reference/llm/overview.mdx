@@ -1,0 +1,277 @@
+---
+title: LLM API
+description: "Deepdub-hosted LLM inference through an OpenAI-compatible API, over HTTP or a persistent WebSocket"
+noindex: true
+---
+
+## Overview
+
+The LLM API serves Deepdub-hosted large language models through an **OpenAI-compatible** interface. Any OpenAI client library works: point its base URL at Deepdub and authenticate with your Deepdub API key.
+
+It is built for real-time conversational workloads such as voice agents, where the time to first token matters on every turn. Two transports are available:
+
+| Transport | Endpoint | Best for |
+|-----------|----------|----------|
+| HTTP | `POST /v1/chat/completions` | Stateless requests, one-off completions, existing Chat Completions integrations |
+| WebSocket | `/v1/responses` (OpenAI Responses WebSocket mode) | Multi-turn conversations: one connection per conversation, lowest per-turn overhead |
+
+<Note>
+  The LLM API is available on request and must be enabled for your account. Contact your Deepdub account team to get access.
+</Note>
+
+## Connection
+
+| | Value |
+|---|---|
+| Base URL (OpenAI SDK `base_url`) | `https://wsgw.deepdub.ai/v1` |
+| WebSocket URL | `wss://wsgw.deepdub.ai/v1/responses` |
+| Region | US only |
+
+Authenticate with your Deepdub API key in either header:
+
+- `Authorization: Bearer <your-api-key>` (what OpenAI client libraries send)
+- `x-api-key: <your-api-key>`
+
+A key whose account does not have LLM access is refused with HTTP `403`.
+
+## Models
+
+| Model | Description |
+|-------|-------------|
+| `gemma-4` | Gemma 4, served on Deepdub GPUs |
+
+List the models available to you with `GET /v1/models`, which returns the standard OpenAI model list:
+
+```bash
+curl https://wsgw.deepdub.ai/v1/models \
+  -H "Authorization: Bearer $DEEPDUB_API_KEY"
+```
+
+## Chat Completions (HTTP)
+
+`POST /v1/chat/completions` accepts the standard OpenAI Chat Completions request, including `stream: true` for server-sent events, tools, and `response_format`.
+
+<Tabs>
+<Tab title="Python">
+```python
+from openai import OpenAI  # pip install openai
+
+client = OpenAI(
+    base_url="https://wsgw.deepdub.ai/v1",
+    api_key="<your-deepdub-api-key>",
+)
+
+stream = client.chat.completions.create(
+    model="gemma-4",
+    messages=[
+        {"role": "system", "content": "You are a concise, friendly assistant."},
+        {"role": "user", "content": "Suggest a name for a coffee shop."},
+    ],
+    stream=True,
+)
+
+for chunk in stream:
+    if chunk.choices and chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end="", flush=True)
+print()
+```
+</Tab>
+<Tab title="JavaScript">
+```javascript
+import OpenAI from "openai"; // npm install openai
+
+const client = new OpenAI({
+  baseURL: "https://wsgw.deepdub.ai/v1",
+  apiKey: "<your-deepdub-api-key>",
+});
+
+const stream = await client.chat.completions.create({
+  model: "gemma-4",
+  messages: [
+    { role: "system", content: "You are a concise, friendly assistant." },
+    { role: "user", content: "Suggest a name for a coffee shop." },
+  ],
+  stream: true,
+});
+
+for await (const chunk of stream) {
+  process.stdout.write(chunk.choices[0]?.delta?.content ?? "");
+}
+console.log();
+```
+</Tab>
+<Tab title="cURL">
+```bash
+curl https://wsgw.deepdub.ai/v1/chat/completions \
+  -H "Authorization: Bearer $DEEPDUB_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gemma-4",
+    "messages": [{"role": "user", "content": "Suggest a name for a coffee shop."}],
+    "max_tokens": 100
+  }'
+```
+</Tab>
+</Tabs>
+
+## Responses over WebSocket
+
+`wss://wsgw.deepdub.ai/v1/responses` implements the OpenAI Responses API **WebSocket mode**. Open one connection per conversation and send a `response.create` event for each turn; the response streams back as the standard Responses events (`response.created`, `response.output_text.delta`, …, `response.completed`), one JSON event per text frame.
+
+A connection stays on the same GPU node for its whole life, so the conversation's prompt prefix stays cached there and each turn's first token arrives sooner than a fresh request would.
+
+### Request
+
+Send each turn as a JSON text frame:
+
+```json
+{
+  "type": "response.create",
+  "model": "gemma-4",
+  "instructions": "You are a concise, friendly assistant.",
+  "input": [
+    {"role": "user", "content": "Suggest a name for a coffee shop."}
+  ]
+}
+```
+
+The body takes the Responses API request fields (`model`, `instructions`, `input`, `tools`, `temperature`, `max_output_tokens`, …). Streaming is always on and responses are never stored on the server, so `stream` and `store` are ignored.
+
+<ParamField body="previous_response_id" type="string">
+  Continue from an earlier response on the **same connection**. Send only the new input items; the server prepends the conversation so far. The history lives in the connection and is lost when it closes. An unknown ID returns the `previous_response_not_found` error, after which you resend the full history.
+</ParamField>
+
+<ParamField body="stream_id" type="string">
+  Optional lane name (1–256 characters of `A-Z a-z 0-9 _ . -`) for running several responses at once on one connection. Responses on the same lane run in order; different lanes run concurrently. Up to 32 named lanes per connection, with at most 16 responses generating at once. Every event of that response carries the same `stream_id`.
+</ParamField>
+
+<ParamField body="generate" type="boolean" default="true">
+  Set to `false` to send input without generating: the server caches the input and returns `response.completed` with a new response ID that you can continue from with `previous_response_id`. Useful for preloading a long system prompt before the user's first turn.
+</ParamField>
+
+<ParamField body="prompt_cache_key" type="string">
+  Routes connections that share a key to the same GPU node, so a prompt prefix cached for one connection is reused by the next. Use one key per long, shared system prompt (for example, per agent).
+</ParamField>
+
+### Example
+
+<Tabs>
+<Tab title="Python">
+```python
+import asyncio
+import json
+
+import websockets  # pip install "websockets>=14"
+
+URL = "wss://wsgw.deepdub.ai/v1/responses"
+HEADERS = {"Authorization": "Bearer <your-deepdub-api-key>"}
+
+
+async def turn(ws, body):
+    await ws.send(json.dumps({"type": "response.create", "model": "gemma-4", **body}))
+    while True:
+        event = json.loads(await ws.recv())
+        if event["type"] == "response.output_text.delta":
+            print(event["delta"], end="", flush=True)
+        elif event["type"] == "response.completed":
+            print()
+            return event["response"]["id"]
+        elif event["type"] == "error":
+            raise RuntimeError(event["error"])
+
+
+async def main():
+    async with websockets.connect(URL, additional_headers=HEADERS) as ws:
+        response_id = await turn(ws, {
+            "instructions": "You are a concise, friendly assistant.",
+            "input": [{"role": "user", "content": "Suggest a name for a coffee shop."}],
+        })
+        await turn(ws, {
+            "instructions": "You are a concise, friendly assistant.",
+            "previous_response_id": response_id,
+            "input": [{"role": "user", "content": "Make it sound more Italian."}],
+        })
+
+
+asyncio.run(main())
+```
+</Tab>
+<Tab title="JavaScript">
+```javascript
+import WebSocket from "ws"; // npm install ws
+
+const ws = new WebSocket("wss://wsgw.deepdub.ai/v1/responses", {
+  headers: { Authorization: "Bearer <your-deepdub-api-key>" },
+});
+
+const instructions = "You are a concise, friendly assistant.";
+const turns = ["Suggest a name for a coffee shop.", "Make it sound more Italian."];
+let previousResponseId;
+
+function send(text) {
+  ws.send(JSON.stringify({
+    type: "response.create",
+    model: "gemma-4",
+    instructions,
+    ...(previousResponseId && { previous_response_id: previousResponseId }),
+    input: [{ role: "user", content: text }],
+  }));
+}
+
+ws.on("open", () => send(turns.shift()));
+
+ws.on("message", (raw) => {
+  const event = JSON.parse(raw);
+  if (event.type === "response.output_text.delta") process.stdout.write(event.delta);
+  if (event.type === "error") throw new Error(JSON.stringify(event.error));
+  if (event.type === "response.completed") {
+    console.log();
+    previousResponseId = event.response.id;
+    turns.length ? send(turns.shift()) : ws.close();
+  }
+});
+```
+</Tab>
+</Tabs>
+
+<Info>
+  `instructions` is not carried over by `previous_response_id`; send it with every turn. Changing it mid-conversation takes effect on the next turn.
+</Info>
+
+### Limits
+
+| Limit | Value |
+|-------|-------|
+| Connection lifetime | 60 minutes, then closed with `websocket_connection_limit_reached`. Open a new connection before then for longer sessions. |
+| Responses in flight per connection | 16; further requests wait until one finishes |
+| Named lanes per connection | 32 |
+
+Not supported: `response.steer`, stored responses (`store: true`), and `GET /v1/responses/{id}`. Closing the connection cancels any responses still generating.
+
+## Errors
+
+Errors use the OpenAI error shape. Over HTTP the `status` is the HTTP status code and the body is `{"error": {...}}`; over the WebSocket they arrive as an event:
+
+```json
+{
+  "type": "error",
+  "status": 503,
+  "error": {
+    "type": "server_error",
+    "code": "no_capacity",
+    "message": "No model capacity is available right now. Try again shortly."
+  }
+}
+```
+
+| Code | Status | Meaning |
+|------|--------|---------|
+| `no_capacity` | 503 | All model capacity is busy. Retry with backoff. A WebSocket is then closed with code `1013`. |
+| `model_not_found` | 404 | No server serves the requested `model`. Check `GET /v1/models`. A WebSocket is then closed with code `1008`. |
+| `previous_response_not_found` | 400 | `previous_response_id` is not on this connection (for example after a reconnect). Resend the full conversation. |
+| `invalid_event` | 400 | The WebSocket message is not a supported event. |
+| `invalid_stream_id` | 400 | `stream_id` has an invalid format. |
+| `websocket_stream_limit_reached` | 400 | Too many named lanes on the connection. |
+| `websocket_connection_limit_reached` | — | The connection reached its 60-minute lifetime and is closing. |
+
+An invalid API key, or one without LLM access, is refused during the handshake with HTTP `403`.
