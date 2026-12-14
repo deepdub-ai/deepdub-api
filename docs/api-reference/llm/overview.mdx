@@ -1,12 +1,12 @@
 ---
-title: LLM API
+title: OpenAI-compatible interface
 description: "Deepdub-hosted LLM inference through an OpenAI-compatible API, over HTTP or a persistent WebSocket"
 noindex: true
 ---
 
 ## Overview
 
-The LLM API serves Deepdub-hosted large language models through an **OpenAI-compatible** interface. Any OpenAI client library works: point its base URL at Deepdub and authenticate with your Deepdub API key.
+The OpenAI-compatible interface serves Deepdub-hosted large language models through the OpenAI API. Any OpenAI client library works: point its base URL at Deepdub and authenticate with your Deepdub API key.
 
 It is built for real-time conversational workloads such as voice agents, where the time to first token matters on every turn. Two transports are available:
 
@@ -16,7 +16,7 @@ It is built for real-time conversational workloads such as voice agents, where t
 | WebSocket | `/v1/responses` (OpenAI Responses WebSocket mode) | Multi-turn conversations: one connection per conversation, lowest per-turn overhead |
 
 <Note>
-  The LLM API is available on request and must be enabled for your account. Contact your Deepdub account team to get access.
+  The OpenAI-compatible interface is available on request and must be enabled for your account. Contact your Deepdub account team to get access.
 </Note>
 
 ## Connection
@@ -32,7 +32,7 @@ Authenticate with your Deepdub API key in either header:
 - `Authorization: Bearer <your-api-key>` (what OpenAI client libraries send)
 - `x-api-key: <your-api-key>`
 
-A key whose account does not have LLM access is refused with HTTP `403`.
+A key whose account does not have access to it is refused with HTTP `403`.
 
 ## Models
 
@@ -274,4 +274,4 @@ Errors use the OpenAI error shape. Over HTTP the `status` is the HTTP status cod
 | `websocket_stream_limit_reached` | 400 | Too many named lanes on the connection. |
 | `websocket_connection_limit_reached` | — | The connection reached its 60-minute lifetime and is closing. |
 
-An invalid API key, or one without LLM access, is refused during the handshake with HTTP `403`.
+An invalid API key, or one without access to this interface, is refused during the handshake with HTTP `403`.
