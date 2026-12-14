@@ -1,0 +1,218 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "Deepdub OpenAI-compatible interface",
+    "version": "1.0.0",
+    "description": "OpenAI Responses API WebSocket mode for Deepdub-hosted LLMs."
+  },
+  "servers": {
+    "production": {
+      "host": "wsgw.deepdub.ai",
+      "protocol": "wss",
+      "description": "OpenAI-compatible LLM inference (US)",
+      "security": [
+        { "$ref": "#/components/securitySchemes/bearerAuth" }
+      ]
+    }
+  },
+  "channels": {
+    "responses": {
+      "address": "/v1/responses",
+      "title": "Responses",
+      "description": "One WebSocket per conversation. Send a response.create event for each turn; the response streams back as Responses API events. A connection lasts up to 60 minutes.",
+      "servers": [
+        { "$ref": "#/servers/production" }
+      ],
+      "messages": {
+        "responseCreate": {
+          "$ref": "#/components/messages/ResponseCreate"
+        },
+        "responseEvent": {
+          "$ref": "#/components/messages/ResponseEvent"
+        },
+        "error": {
+          "$ref": "#/components/messages/Error"
+        }
+      }
+    }
+  },
+  "operations": {
+    "sendResponseCreate": {
+      "action": "send",
+      "title": "Create a response",
+      "description": "Send one JSON text frame per turn. Streaming is always on and responses are never stored, so stream and store are ignored.",
+      "channel": {
+        "$ref": "#/channels/responses"
+      },
+      "messages": [
+        { "$ref": "#/channels/responses/messages/responseCreate" }
+      ]
+    },
+    "receiveResponseEvents": {
+      "action": "receive",
+      "title": "Response events",
+      "description": "Each Responses API event arrives as one JSON text frame, from response.created through response.output_text.delta to response.completed.",
+      "channel": {
+        "$ref": "#/channels/responses"
+      },
+      "messages": [
+        { "$ref": "#/channels/responses/messages/responseEvent" },
+        { "$ref": "#/channels/responses/messages/error" }
+      ]
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Deepdub API key with access to the OpenAI-compatible interface. Send it as Authorization: Bearer (or x-api-key) on the WebSocket handshake."
+      }
+    },
+    "messages": {
+      "ResponseCreate": {
+        "name": "ResponseCreate",
+        "title": "response.create",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "required": ["type", "model", "input"],
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "response.create"
+            },
+            "model": {
+              "type": "string",
+              "description": "Model ID. List the available models with GET /v1/models.",
+              "examples": ["gemma-4"]
+            },
+            "instructions": {
+              "type": "string",
+              "description": "System instructions. Not carried over by previous_response_id; send them with every turn."
+            },
+            "input": {
+              "type": "array",
+              "description": "Input items, for example {\"role\": \"user\", \"content\": \"...\"}. With previous_response_id, send only the new items.",
+              "items": { "type": "object" }
+            },
+            "previous_response_id": {
+              "type": "string",
+              "description": "Continue from an earlier response on the same connection. An unknown ID returns previous_response_not_found."
+            },
+            "stream_id": {
+              "type": "string",
+              "description": "Lane name (1-256 characters of A-Z a-z 0-9 _ . -). Responses on one lane run in order; lanes run concurrently. Up to 32 lanes, 16 responses generating at once."
+            },
+            "generate": {
+              "type": "boolean",
+              "default": true,
+              "description": "false caches the input and returns response.completed with a new ID, without generating."
+            },
+            "prompt_cache_key": {
+              "type": "string",
+              "description": "Routes connections that share a key to the same GPU node, so a cached prompt prefix is reused."
+            },
+            "tools": {
+              "type": "array",
+              "items": { "type": "object" }
+            },
+            "temperature": {
+              "type": "number"
+            },
+            "max_output_tokens": {
+              "type": "integer"
+            }
+          }
+        },
+        "examples": [
+          {
+            "name": "first turn",
+            "payload": {
+              "type": "response.create",
+              "model": "gemma-4",
+              "instructions": "You are a concise, friendly assistant.",
+              "input": [
+                { "role": "user", "content": "Suggest a name for a coffee shop." }
+              ]
+            }
+          }
+        ]
+      },
+      "ResponseEvent": {
+        "name": "ResponseEvent",
+        "title": "Response event",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "description": "Responses API event type, such as response.created, response.output_text.delta, or response.completed."
+            },
+            "delta": {
+              "type": "string",
+              "description": "New text, on response.output_text.delta."
+            },
+            "response": {
+              "type": "object",
+              "description": "The response object, on response.created and response.completed. Its id is what previous_response_id takes."
+            },
+            "stream_id": {
+              "type": "string",
+              "description": "The request's lane, when it named one."
+            }
+          }
+        },
+        "examples": [
+          {
+            "name": "text delta",
+            "payload": {
+              "type": "response.output_text.delta",
+              "delta": "The Daily"
+            }
+          }
+        ]
+      },
+      "Error": {
+        "name": "Error",
+        "title": "Error",
+        "contentType": "application/json",
+        "payload": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "const": "error" },
+            "status": { "type": "integer" },
+            "stream_id": { "type": "string" },
+            "error": {
+              "type": "object",
+              "properties": {
+                "type": { "type": "string" },
+                "code": {
+                  "type": "string",
+                  "enum": ["no_capacity", "model_not_found", "previous_response_not_found", "invalid_event", "invalid_stream_id", "websocket_stream_limit_reached", "websocket_connection_limit_reached"]
+                },
+                "message": { "type": "string" },
+                "param": { "type": "string" }
+              }
+            }
+          }
+        },
+        "examples": [
+          {
+            "name": "no capacity",
+            "payload": {
+              "type": "error",
+              "status": 503,
+              "error": {
+                "type": "server_error",
+                "code": "no_capacity",
+                "message": "No model capacity is available right now. Try again shortly."
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
