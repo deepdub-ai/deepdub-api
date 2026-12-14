@@ -61,6 +61,12 @@
             ]
           },
           {
+            "group": "LLM",
+            "pages": [
+              "api-reference/llm/overview"
+            ]
+          },
+          {
             "group": "Gender Detection",
             "pages": [
               "api-reference/gender-detection/classify-speaker-gender",
